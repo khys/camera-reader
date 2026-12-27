@@ -1,0 +1,101 @@
+package io.github.khys.camerareader;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+
+import com.google.mlkit.vision.barcode.common.Barcode;
+
+/** Shared constants, preferences and the in-memory result photo.
+ * The photo is never written to storage; it only lives here long
+ * enough for the result screen to show which code was read. */
+final class Scan {
+    static final int MODE_QR = 0;
+    static final int MODE_BARCODE = 1;
+
+    static final String EXTRA_MODE = "mode";
+    static final String EXTRA_RAW_VALUE = "raw_value";
+    static final String EXTRA_FORMAT = "format";
+    /** True when the result comes from a fresh scan (save to
+     * history); false when reopened from the history list. */
+    static final String EXTRA_SAVE_HISTORY = "save_history";
+    static final String EXTRA_AT_MS = "at_ms";
+
+    /** Captured frame with the chosen code already boxed, own
+     * camera path only. Cleared when a new scan starts. */
+    static Bitmap resultPhoto;
+
+    private Scan() {
+    }
+
+    static int[] formatsForMode(int mode) {
+        if (mode == MODE_QR) {
+            return new int[]{Barcode.FORMAT_QR_CODE};
+        }
+        return new int[]{
+                Barcode.FORMAT_EAN_13,
+                Barcode.FORMAT_EAN_8,
+                Barcode.FORMAT_UPC_A,
+                Barcode.FORMAT_UPC_E,
+                Barcode.FORMAT_CODE_128,
+                Barcode.FORMAT_CODE_39,
+                Barcode.FORMAT_CODE_93,
+                Barcode.FORMAT_ITF,
+                Barcode.FORMAT_CODABAR,
+        };
+    }
+
+    static String modeLabel(int mode) {
+        return mode == MODE_QR ? "QRコード" : "バーコード";
+    }
+
+    static String formatLabel(int format) {
+        switch (format) {
+            case Barcode.FORMAT_QR_CODE: return "QRコード";
+            case Barcode.FORMAT_EAN_13: return "JAN/EAN-13";
+            case Barcode.FORMAT_EAN_8: return "JAN/EAN-8";
+            case Barcode.FORMAT_UPC_A: return "UPC-A";
+            case Barcode.FORMAT_UPC_E: return "UPC-E";
+            case Barcode.FORMAT_CODE_128: return "Code 128";
+            case Barcode.FORMAT_CODE_39: return "Code 39";
+            case Barcode.FORMAT_CODE_93: return "Code 93";
+            case Barcode.FORMAT_ITF: return "ITF";
+            case Barcode.FORMAT_CODABAR: return "Codabar";
+            default: return "コード";
+        }
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences("scan", Context.MODE_PRIVATE);
+    }
+
+    static void setWidgetMethod(Context context, int method) {
+        prefs(context).edit().putInt("widget_method", method).apply();
+    }
+
+    /** Per-widget display items; default is both buttons shown so
+     * the widget stands alone as a single-app widget. */
+    static boolean widgetShowsQr(Context context, int widgetId) {
+        return prefs(context).getBoolean("widget_" + widgetId + "_qr", true);
+    }
+
+    static boolean widgetShowsBarcode(Context context, int widgetId) {
+        return prefs(context).getBoolean(
+                "widget_" + widgetId + "_barcode", true);
+    }
+
+    static void setWidgetItems(Context context, int widgetId,
+                               boolean qr, boolean barcode) {
+        prefs(context).edit()
+                .putBoolean("widget_" + widgetId + "_qr", qr)
+                .putBoolean("widget_" + widgetId + "_barcode", barcode)
+                .apply();
+    }
+
+    static void clearWidgetItems(Context context, int widgetId) {
+        prefs(context).edit()
+                .remove("widget_" + widgetId + "_qr")
+                .remove("widget_" + widgetId + "_barcode")
+                .apply();
+    }
+}

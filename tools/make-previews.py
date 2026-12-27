@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Worst-case layout previews (preview/*.png) rendered with PIL.
+
+These mirror the programmatic layouts in MainActivity /
+ResultActivity / widget_scan.xml at 320dp width with 1.3x font
+scale, a long URL, and the status-bar inset, so overflow and
+overlap can be checked before the app reaches a device.
+Run: python3 tools/make-previews.py
+"""
+import os
+import textwrap
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+OUT = os.path.join(ROOT, "preview")
+FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
+FONT_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+
+BG = (0xF7, 0xF8, 0xFA)
+CARD = (0xFF, 0xFF, 0xFF)
+BORDER = (0xE7, 0xEB, 0xEF)
+INK = (0x23, 0x2F, 0x3E)
+MUTED = (0x6B, 0x76, 0x84)
+ACCENT = (0x14, 0x7D, 0x82)
+ACCENT_LIGHT = (0xE7, 0xF2, 0xF2)
+CHARCOAL = (0x1D, 0x21, 0x29)
+CHARCOAL_CELL = (0x2A, 0x2F, 0x38)
+WHITE = (0xF5, 0xF7, 0xFA)
+
+S = 2          # px per dp
+FS = 1.3       # font scale (worst case)
+W = 320 * S    # narrow width
+
+
+def font(sp, bold=False):
+    return ImageFont.truetype(FONT_BOLD if bold else FONT,
+                              round(sp * S * FS))
+
+
+def wrap(draw, text, fnt, max_width):
+    lines = []
+    for paragraph in text.split("\n"):
+        line = ""
+        for ch in paragraph:
+            if draw.textlength(line + ch, font=fnt) > max_width and line:
+                lines.append(line)
+                line = ch
+            else:
+                line += ch
+        lines.append(line)
+    return lines
+
+
+def text_block(draw, x, y, text, sp, color, bold=False, max_width=None):
+    fnt = font(sp, bold)
+    line_h = round(sp * S * FS * 1.35)
+    for line in wrap(draw, text, fnt, max_width or (W - 2 * x)):
+        draw.text((x, y), line, font=fnt, fill=color)
+        y += line_h
+    return y
+
+
+def card(draw, x, y, w, h):
+    draw.rounded_rectangle([x, y, x + w, y + h], radius=12 * S,
+                           fill=CARD, outline=BORDER, width=S)
+
+
+def status_bar(draw, height_dp=24):
+    draw.rectangle([0, 0, W, height_dp * S], fill=BG)
+    fnt = font(11)
+    draw.text((16 * S, 4 * S), "15:45", font=fnt, fill=INK)
+    return height_dp * S
+
+
+def scan_button(draw, x, y, w, label):
+    h = 76 * S
+    draw.rounded_rectangle([x, y, x + w, y + h], radius=12 * S,
+                           fill=ACCENT_LIGHT, outline=BORDER, width=S)
+    f1 = font(18, bold=True)
+    f2 = font(18, bold=True)
+    tw = draw.textlength(label, font=f1)
+    draw.text((x + (w - tw) / 2, y + 10 * S), label, font=f1, fill=INK)
+    tw = draw.textlength("読み取る", font=f2)
+    draw.text((x + (w - tw) / 2, y + 38 * S), "読み取る",
+              font=f2, fill=INK)
+    return y + h
+
+
+def plain_button(draw, x, y, w, label, bold=False):
+    h = 52 * S
+    draw.rounded_rectangle([x, y, x + w, y + h], radius=10 * S,
+                           fill=CARD, outline=BORDER, width=S)
+    fnt = font(16, bold=bold)
+    tw = draw.textlength(label, font=fnt)
+    draw.text((x + (w - tw) / 2, y + 12 * S), label, font=fnt,
+              fill=INK)
+    return y + h
+
+
+def home_preview():
+    img = Image.new("RGB", (W, 2600), BG)
+    draw = ImageDraw.Draw(img)
+    x, w = 16 * S, W - 32 * S
+    inner = w - 32 * S
+    probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+
+    def wrapped_h(text, sp, max_width):
+        return len(wrap(probe, text, font(sp), max_width)) \
+            * round(sp * S * FS * 1.35)
+
+    y = status_bar(draw) + 16 * S
+    y = text_block(draw, x, y, "スキャン", 26, INK, bold=True)
+    y = text_block(draw, x, y + 4 * S,
+                   "QRコードとバーコードを読み取ります。"
+                   "内容は確認してから開きます。", 13, MUTED)
+
+    # Scan card: two buttons + description.
+    desc = ("結果に写真が出ます。複数あるときは選べます。"
+            "初回だけカメラの許可が要ります。")
+    h = 16 * S + 76 * S + 12 * S + wrapped_h(desc, 13, inner) + 16 * S
+    card(draw, x, y + 16 * S, w, h)
+    bw = (inner - 12 * S) // 2
+    scan_button(draw, x + 16 * S, y + 32 * S, bw, "QRコード")
+    scan_button(draw, x + 16 * S + bw + 12 * S, y + 32 * S, bw,
+                "バーコード")
+    text_block(draw, x + 16 * S, y + 32 * S + 76 * S + 12 * S,
+               desc, 13, MUTED, max_width=inner)
+    y = y + 16 * S + h
+
+    # History card with long entries (worst case) + delete buttons.
+    entries = [
+        ("very-long-subdomain.example-store.co.jp",
+         "QRコード ・ 12/27 18:45"),
+        ("4901234567894", "JAN/EAN-13 ・ 12/27 18:40"),
+        ("Wi-Fi: HomeNetwork-5GHz-very-long-ssid-name",
+         "QRコード ・ 12/26 09:12"),
+    ]
+    # Row height mirrors the app: label ellipsized to 2 lines,
+    # meta may wrap; the row grows to fit.
+    def entry_lines(label, meta):
+        text_w = inner - 24 * S - 76 * S
+        label_lines = min(2, len(wrap(probe, label, font(15),
+                                      text_w)))
+        meta_lines = len(wrap(probe, meta, font(12), text_w))
+        return label_lines, meta_lines
+
+    def row_height(label, meta):
+        label_lines, meta_lines = entry_lines(label, meta)
+        return (12 * S + label_lines * round(15 * S * FS * 1.35)
+                + 2 * S + meta_lines * round(12 * S * FS * 1.35)
+                + 12 * S)
+
+    h = (16 * S + round(16 * S * FS * 1.35)
+         + sum(10 * S + row_height(label, meta)
+               for label, meta in entries)
+         + 14 * S + 52 * S + 16 * S)
+    card(draw, x, y + 12 * S, w, h)
+    cy = y + 12 * S + 16 * S
+    cy = text_block(draw, x + 16 * S, cy, "履歴", 16, INK,
+                    bold=True, max_width=inner)
+    for label, meta in entries:
+        ry = cy + 10 * S
+        row_h = row_height(label, meta)
+        draw.rounded_rectangle(
+            [x + 16 * S, ry, x + 16 * S + inner, ry + row_h],
+            radius=10 * S, fill=BG, outline=BORDER, width=S)
+        text_w = inner - 24 * S - 76 * S
+        label_lines, _ = entry_lines(label, meta)
+        lines = wrap(probe, label, font(15), text_w)
+        if len(lines) > 2:
+            lines = lines[:2]
+            lines[1] = lines[1][:-1] + "…"
+        ly = ry + 12 * S
+        for line in lines:
+            draw.text((x + 28 * S, ly), line, font=font(15, bold=True),
+                      fill=INK)
+            ly += round(15 * S * FS * 1.35)
+        text_block(draw, x + 28 * S, ly + 2 * S, meta, 12, MUTED,
+                   max_width=text_w)
+        # Delete button.
+        dx = x + 16 * S + inner - 12 * S - 64 * S
+        dy = ry + (row_h - 44 * S) // 2
+        draw.rounded_rectangle([dx, dy, dx + 64 * S, dy + 44 * S],
+                               radius=10 * S, fill=CARD,
+                               outline=BORDER, width=S)
+        fnt = font(14)
+        tw = draw.textlength("削除", font=fnt)
+        draw.text((dx + (64 * S - tw) / 2, dy + 9 * S), "削除",
+                  font=fnt, fill=INK)
+        cy = ry + row_h
+    plain_button(draw, x + 16 * S, cy + 14 * S, inner,
+                 "履歴をすべて削除")
+    y = y + 12 * S + h
+
+    # Diagnostics card.
+    note = ("不具合の連絡用に、アプリの状態とログを送信します。"
+            "読み取った内容・履歴・写真は含みません。")
+    status = ("最終送信：まだありません\n"
+              "未送信のクラッシュ記録：ありません")
+    h = (16 * S + round(16 * S * FS * 1.35) + 4 * S
+         + wrapped_h(note, 13, inner) + 8 * S
+         + wrapped_h(status, 13, inner) + 10 * S + 52 * S + 16 * S)
+    card(draw, x, y + 12 * S, w, h)
+    cy = y + 12 * S + 16 * S
+    cy = text_block(draw, x + 16 * S, cy, "診断", 16, INK,
+                    bold=True, max_width=inner)
+    cy = text_block(draw, x + 16 * S, cy + 4 * S, note, 13, MUTED,
+                    max_width=inner)
+    cy = text_block(draw, x + 16 * S, cy + 8 * S, status, 13, INK,
+                    max_width=inner)
+    plain_button(draw, x + 16 * S, cy + 10 * S, inner,
+                 "レポートを送信")
+    y = y + 12 * S + h
+    img.crop((0, 0, W, y + 16 * S)).save(
+        os.path.join(OUT, "home-320-font13.png"))
+    print("wrote preview/home-320-font13.png")
+
+
+def result_preview():
+    img = Image.new("RGB", (W, 1700), BG)
+    draw = ImageDraw.Draw(img)
+    y = status_bar(draw) + 16 * S
+    y = text_block(draw, 16 * S, y, "読み取り結果", 22, INK, bold=True)
+    y = text_block(draw, 16 * S, y + 4 * S,
+                   "QRコード",
+                   13, MUTED)
+    # Photo card with a boxed fake QR.
+    x, w = 16 * S, W - 32 * S
+    photo_h = 190 * S
+    card(draw, x, y + 14 * S, w, photo_h + 52 * S)
+    px, py, pw = x + 16 * S, y + 14 * S + 16 * S, w - 32 * S
+    draw.rectangle([px, py, px + pw, py + photo_h - 32 * S],
+                   fill=(0xDD, 0xE3, 0xE8))
+    qx, qy, qs = px + 60 * S, py + 30 * S, 90 * S
+    draw.rectangle([qx, qy, qx + qs, qy + qs], fill=(255, 255, 255))
+    for (fx, fy) in [(0, 0), (1, 0), (0, 1)]:
+        bx = qx + fx * (qs - 28 * S) + 6 * S
+        by = qy + fy * (qs - 28 * S) + 6 * S
+        draw.rectangle([bx, by, bx + 22 * S, by + 22 * S],
+                       outline=INK, width=4 * S)
+        draw.rectangle([bx + 7 * S, by + 7 * S, bx + 15 * S,
+                        by + 15 * S], fill=INK)
+    draw.rounded_rectangle(
+        [qx - 4 * S, qy - 4 * S, qx + qs + 4 * S, qy + qs + 4 * S],
+        radius=6 * S, outline=(0x4C, 0xC3, 0xC7), width=3 * S)
+    # Second unboxed code beside it.
+    draw.rectangle([px + pw - 70 * S, py + 40 * S,
+                    px + pw - 16 * S, py + 94 * S],
+                   fill=(255, 255, 255), outline=MUTED, width=S)
+    text_block(draw, px, py + photo_h - 32 * S + 8 * S,
+               "四角で囲んだコードを読み取りました。写真は保存されません。",
+               12, MUTED, max_width=pw)
+    y = y + 14 * S + photo_h + 52 * S
+    # Content card with a long URL.
+    url = ("https://example.com/very/long/path/to/some/page"
+           "?campaign=spring-sale-2026&store=tokyo-0123")
+    probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    url_lines = wrap(probe, url, font(15), w - 32 * S)
+    h = 16 * S + round(24 * S * FS * 1.35) + 6 * S \
+        + len(url_lines) * round(15 * S * FS * 1.35) + 16 * S
+    card(draw, x, y + 14 * S, w, h)
+    cy = y + 14 * S + 16 * S
+    cy = text_block(draw, x + 16 * S, cy, "example.com", 24, INK,
+                    bold=True, max_width=w - 32 * S)
+    text_block(draw, x + 16 * S, cy + 6 * S, url, 15, MUTED,
+               max_width=w - 32 * S)
+    y = y + 14 * S + h
+    # Buttons.
+    def button(yy, label, fill, color, bx=None, bw=None):
+        bx = x if bx is None else bx
+        bw = w if bw is None else bw
+        draw.rounded_rectangle([bx, yy, bx + bw, yy + 52 * S],
+                               radius=10 * S, fill=fill,
+                               outline=BORDER if fill == CARD else None,
+                               width=S)
+        fnt = font(16, bold=(fill == ACCENT))
+        tw = draw.textlength(label, font=fnt)
+        draw.text((bx + (bw - tw) / 2, yy + 12 * S), label,
+                  font=fnt, fill=color)
+        return yy + 52 * S
+    y = button(y + 14 * S, "開く", ACCENT, (255, 255, 255))
+    half = (w - 12 * S) // 2
+    button(y + 10 * S, "コピー", CARD, INK, x, half)
+    y = button(y + 10 * S, "共有", CARD, INK, x + half + 12 * S, half)
+    y = button(y + 10 * S, "続けて読む", CARD, INK)
+    img.crop((0, 0, W, y + 16 * S)).save(
+        os.path.join(OUT, "result-320-font13.png"))
+    print("wrote preview/result-320-font13.png")
+
+
+def widget_preview():
+    # Both buttons at 4x2 cells, QR only at narrow width.
+    img = Image.new("RGB", (W, 420), (0xE8, 0xEA, 0xEE))
+    draw = ImageDraw.Draw(img)
+    glyph_qr = Image.open(os.path.join(
+        ROOT, "app/src/main/res/drawable-xxxhdpi/ic_widget_qr.png"))
+    glyph_bc = Image.open(os.path.join(
+        ROOT, "app/src/main/res/drawable-xxxhdpi/ic_widget_barcode.png"))
+
+    def cell(x, y, w, h, glyph, label):
+        draw.rectangle([x, y, x + w, y + h], fill=CHARCOAL_CELL)
+        g = glyph.resize((34 * S, 34 * S), Image.LANCZOS)
+        img.paste(g, (x + (w - 34 * S) // 2, y + 14 * S), g)
+        fnt = font(14, bold=True)
+        tw = draw.textlength(label, font=fnt)
+        draw.text((x + (w - tw) / 2, y + 54 * S), label,
+                  font=fnt, fill=WHITE)
+
+    # 4x2 widget: square corners (launcher crops).
+    draw.rectangle([16 * S, 16 * S, W - 16 * S, 16 * S + 96 * S],
+                   fill=CHARCOAL)
+    cw = (W - 32 * S - 12 * S - 6 * S) // 2
+    cell(16 * S + 6 * S, 16 * S + 6 * S, cw, 84 * S, glyph_qr,
+         "QRコード")
+    cell(16 * S + 6 * S + cw + 6 * S, 16 * S + 6 * S, cw, 84 * S,
+         glyph_bc, "バーコード")
+    # QR-only narrow widget.
+    draw.rectangle([16 * S, 128 * S, 16 * S + 110 * S, 128 * S + 96 * S],
+                   fill=CHARCOAL)
+    cell(16 * S + 6 * S, 128 * S + 6 * S, 98 * S, 84 * S, glyph_qr,
+         "QRコード")
+    img.crop((0, 0, W, 240 * S)).save(
+        os.path.join(OUT, "widget.png"))
+    print("wrote preview/widget.png")
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    home_preview()
+    result_preview()
+    widget_preview()
+
+
+if __name__ == "__main__":
+    main()

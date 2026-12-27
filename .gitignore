@@ -1,0 +1,12 @@
+build-manual/
+build/
+app/build/
+tests/build/
+.gradle/
+*.apk
+*.aab
+*.idsig
+*.keystore
+preview/
+local.properties
+__pycache__/
