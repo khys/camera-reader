@@ -1,7 +1,10 @@
 package io.github.khys.camerareader;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -25,6 +28,16 @@ import java.util.Locale;
  * view; the photo is kept in memory only and never saved.
  * Reopened from history there is no photo, only the text. */
 public class ResultActivity extends Activity {
+    /** Price checker handoff: explicit intent carrying the JAN
+     * digits. The button only appears when that app is installed,
+     * so devices without it never see a dead button. */
+    private static final String PRICE_PACKAGE =
+            "io.github.khys.pricechecker";
+    private static final String PRICE_ACTIVITY =
+            "io.github.khys.pricechecker.MainActivity";
+    private static final String PRICE_ACTION =
+            "io.github.khys.pricechecker.action.CHECK_JAN";
+
     private int mode;
     private String rawValue = "";
 
@@ -115,6 +128,13 @@ public class ResultActivity extends Activity {
         } else {
             TextView value = Ui.text(this, rawValue,
                     mode == Scan.MODE_BARCODE ? 28 : 20, Ui.INK, true);
+            if (mode == Scan.MODE_BARCODE) {
+                // A 13-digit JAN at 28sp wraps on narrow screens
+                // with large fonts; shrink to fit one line instead.
+                value.setSingleLine(true);
+                value.setAutoSizeTextTypeUniformWithConfiguration(
+                        14, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            }
             value.setTextIsSelectable(true);
             contentCard.addView(value);
         }
@@ -125,9 +145,18 @@ public class ResultActivity extends Activity {
             open.setOnClickListener(view -> openUrl(rawValue));
             root.addView(open, Ui.matchWrapTop(this, 14));
         } else if (mode == Scan.MODE_BARCODE) {
-            Button search = Ui.primaryButton(this, "この番号で検索");
+            boolean showPrice = Scan.isJanCode(format, rawValue)
+                    && priceCheckerInstalled();
+            if (showPrice) {
+                Button price = Ui.primaryButton(this, "価格を調べる");
+                price.setOnClickListener(view -> checkPrice());
+                root.addView(price, Ui.matchWrapTop(this, 14));
+            }
+            Button search = showPrice
+                    ? Ui.plainButton(this, "この番号で検索")
+                    : Ui.primaryButton(this, "この番号で検索");
             search.setOnClickListener(view -> searchWeb(rawValue));
-            root.addView(search, Ui.matchWrapTop(this, 14));
+            root.addView(search, Ui.matchWrapTop(this, showPrice ? 10 : 14));
         }
 
         LinearLayout row = new LinearLayout(this);
@@ -159,6 +188,31 @@ public class ResultActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception error) {
             Toast.makeText(this, "開けるアプリがありません",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** True when the price checker app is present and its main
+     * activity can be launched from here. Needs the <queries>
+     * declaration in the manifest on Android 11+. */
+    private boolean priceCheckerInstalled() {
+        try {
+            return getPackageManager().getActivityInfo(
+                    new ComponentName(PRICE_PACKAGE, PRICE_ACTIVITY),
+                    0).exported;
+        } catch (PackageManager.NameNotFoundException error) {
+            return false;
+        }
+    }
+
+    private void checkPrice() {
+        Intent intent = new Intent(PRICE_ACTION);
+        intent.setClassName(PRICE_PACKAGE, PRICE_ACTIVITY);
+        intent.putExtra("jan", rawValue);
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this, "価格チェッカーを開けませんでした",
                     Toast.LENGTH_SHORT).show();
         }
     }

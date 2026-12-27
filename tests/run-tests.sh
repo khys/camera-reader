@@ -1,6 +1,8 @@
 #!/bin/bash
-# JVM tests for pure logic (ReportSender payload/JSON handling).
-# Compiles against android.jar; runs on the JVM.
+# JVM tests for pure logic (ReportSender payload/JSON handling,
+# Scan JAN-code detection). Compiles against android.jar and the
+# ML Kit barcode classes from the local Maven repository; runs on
+# the JVM.
 set -e
 cd "$(dirname "$0")/.."
 TC="${ANDROID_TOOLCHAIN:-$HOME/workspace/android-toolchain}"
@@ -18,3 +20,17 @@ javac -encoding UTF-8 -cp "$AJAR" -d "$OUT" \
   "$SRC/ReportSender.java" \
   tests/ReportSenderTest.java
 java -cp "$OUT:$AJAR" io.github.khys.camerareader.ReportSenderTest
+BARCODE_AAR="$TC/local-maven/com/google/mlkit/barcode-scanning-common/17.0.0/barcode-scanning-common-17.0.0.aar"
+if [ ! -f "$BARCODE_AAR" ]; then
+  # CI has no prefetched local Maven repository; fetch the same
+  # artifact from Google Maven.
+  curl -fsSL -o "$OUT/barcode-scanning-common.aar" \
+    "https://dl.google.com/dl/android/maven2/com/google/mlkit/barcode-scanning-common/17.0.0/barcode-scanning-common-17.0.0.aar"
+  BARCODE_AAR="$OUT/barcode-scanning-common.aar"
+fi
+(cd "$OUT" && unzip -o -q "$BARCODE_AAR" classes.jar)
+javac -encoding UTF-8 -cp "$AJAR:$OUT/classes.jar" -d "$OUT" \
+  "$SRC/Scan.java" \
+  tests/ScanTest.java
+java -cp "$OUT:$AJAR:$OUT/classes.jar" \
+  io.github.khys.camerareader.ScanTest

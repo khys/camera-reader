@@ -289,6 +289,51 @@ def result_preview():
     print("wrote preview/result-320-font13.png")
 
 
+def result_jan_preview():
+    # JAN result with the price button shown (price checker
+    # installed): price primary, web search plain below it.
+    img = Image.new("RGB", (W, 1400), BG)
+    draw = ImageDraw.Draw(img)
+    y = status_bar(draw) + 16 * S
+    y = text_block(draw, 16 * S, y, "読み取り結果", 22, INK, bold=True)
+    y = text_block(draw, 16 * S, y + 4 * S, "JAN/EAN-13", 13, MUTED)
+    x, w = 16 * S, W - 32 * S
+    h = 16 * S + round(28 * S * FS * 1.35) + 16 * S
+    card(draw, x, y + 14 * S, w, h)
+    # Barcode value auto-sizes down to one line (28sp max).
+    jan = "4901234567894"
+    sp = 28
+    while sp > 14 and draw.textlength(jan, font=font(sp, bold=True)) \
+            > w - 32 * S:
+        sp -= 1
+    fnt = font(sp, bold=True)
+    draw.text((x + 16 * S, y + 14 * S + 16 * S), jan, font=fnt,
+              fill=INK)
+    y = y + 14 * S + h
+
+    def button(yy, label, fill, color, bx=None, bw=None):
+        bx = x if bx is None else bx
+        bw = w if bw is None else bw
+        draw.rounded_rectangle([bx, yy, bx + bw, yy + 52 * S],
+                               radius=10 * S, fill=fill,
+                               outline=BORDER if fill == CARD else None,
+                               width=S)
+        fnt = font(16, bold=(fill == ACCENT))
+        tw = draw.textlength(label, font=fnt)
+        draw.text((bx + (bw - tw) / 2, yy + 12 * S), label,
+                  font=fnt, fill=color)
+        return yy + 52 * S
+    y = button(y + 14 * S, "価格を調べる", ACCENT, (255, 255, 255))
+    y = button(y + 10 * S, "この番号で検索", CARD, INK)
+    half = (w - 12 * S) // 2
+    button(y + 10 * S, "コピー", CARD, INK, x, half)
+    y = button(y + 10 * S, "共有", CARD, INK, x + half + 12 * S, half)
+    y = button(y + 10 * S, "続けて読む", CARD, INK)
+    img.crop((0, 0, W, y + 16 * S)).save(
+        os.path.join(OUT, "result-jan-320-font13.png"))
+    print("wrote preview/result-jan-320-font13.png")
+
+
 def widget_preview():
     # Both buttons at 4x2 cells, QR only at narrow width.
     img = Image.new("RGB", (W, 420), (0xE8, 0xEA, 0xEE))
@@ -329,6 +374,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     home_preview()
     result_preview()
+    result_jan_preview()
     widget_preview()
 
 

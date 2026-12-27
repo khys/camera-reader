@@ -45,6 +45,32 @@ final class Scan {
         };
     }
 
+    /** JAN/EAN/UPC product codes only: the numeric formats a
+     * price lookup understands. Code 128 and friends can carry
+     * arbitrary text, so they never qualify, and the value itself
+     * must be digits only. */
+    static boolean isJanCode(int format, String value) {
+        switch (format) {
+            case Barcode.FORMAT_EAN_13:
+            case Barcode.FORMAT_EAN_8:
+            case Barcode.FORMAT_UPC_A:
+            case Barcode.FORMAT_UPC_E:
+                break;
+            default:
+                return false;
+        }
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
     static String modeLabel(int mode) {
         return mode == MODE_QR ? "QRコード" : "バーコード";
     }
