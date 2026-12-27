@@ -26,7 +26,7 @@ if [ ! -f "$BARCODE_AAR" ]; then
   # artifact from Google Maven.
   curl -fsSL -o "$OUT/barcode-scanning-common.aar" \
     "https://dl.google.com/dl/android/maven2/com/google/mlkit/barcode-scanning-common/17.0.0/barcode-scanning-common-17.0.0.aar"
-  BARCODE_AAR="$OUT/barcode-scanning-common.aar"
+  BARCODE_AAR="$PWD/$OUT/barcode-scanning-common.aar"
 fi
 (cd "$OUT" && unzip -o -q "$BARCODE_AAR" classes.jar)
 javac -encoding UTF-8 -cp "$AJAR:$OUT/classes.jar" -d "$OUT" \
