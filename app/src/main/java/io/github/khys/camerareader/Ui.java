@@ -97,6 +97,25 @@ final class Ui {
         return button;
     }
 
+    /** Compact flat button for the 2x2 home grid: one short
+     * label, 56dp tall so the tap target stays comfortable
+     * while the history card keeps its space. */
+    static Button compactButton(Activity activity, String label) {
+        Button button = new Button(activity);
+        button.setText(label);
+        button.setTextSize(16);
+        button.setTextColor(INK);
+        button.setTypeface(button.getTypeface(), Typeface.BOLD);
+        button.setAllCaps(false);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(rounded(ACCENT_LIGHT, BORDER, 12, activity));
+        button.setStateListAnimator(null);
+        button.setMinHeight(dp(activity, 56));
+        int pad = dp(activity, 8);
+        button.setPadding(pad, pad, pad, pad);
+        return button;
+    }
+
     static Button primaryButton(Activity activity, String label) {
         Button button = new Button(activity);
         button.setText(label);

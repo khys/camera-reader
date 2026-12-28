@@ -1,7 +1,7 @@
 #!/bin/bash
 # Manual build (aapt2 + javac + d8 via tools/build-manual.py) for
 # environments where the Gradle daemon cannot run, then sign with
-# the unified key. Version: versionCode 2 / versionName 1.1
+# the unified key. Version: versionCode 3 / versionName 1.2
 # (keep in sync with app/build.gradle and tools/build-manual.py).
 # SCAN_UNSIGNED=1 stops at build-manual/aligned.apk.
 set -e

@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -18,11 +19,14 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Home screen: the two scan buttons, the text-only history, and
- * the diagnostics card. Scanning uses the own camera (CameraX +
- * ML Kit) so the result can show the captured photo and several
- * codes can be chosen from large cards. */
+/** Home screen: the QR / barcode scan buttons, the camera-app
+ * launch button with its target setting, the text-only history,
+ * and the diagnostics card. The photo / video buttons open the
+ * chosen camera app. Scanning uses the own camera
+ * (CameraX + ML Kit) so the result can show the captured photo
+ * and several codes can be chosen from large cards. */
 public class MainActivity extends Activity {
+    private LinearLayout scanCard;
     private LinearLayout historyCard;
     private LinearLayout diagCard;
 
@@ -43,7 +47,8 @@ public class MainActivity extends Activity {
                 13, Ui.MUTED, false);
         root.addView(note, Ui.matchWrapTop(this, 4));
 
-        root.addView(scanCard(), Ui.matchWrapTop(this, 16));
+        scanCard = Ui.card(this);
+        root.addView(scanCard, Ui.matchWrapTop(this, 16));
 
         historyCard = Ui.card(this);
         root.addView(historyCard, Ui.matchWrapTop(this, 12));
@@ -57,35 +62,102 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        buildScanCard();
         buildHistoryCard();
         buildDiagCard();
     }
 
-    private LinearLayout scanCard() {
-        LinearLayout card = Ui.card(this);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        Button qr = Ui.scanButton(this, "QRコード", "読み取る");
-        qr.setOnClickListener(view -> startScan(Scan.MODE_QR));
-        LinearLayout.LayoutParams qrParams = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        qrParams.rightMargin = Ui.dp(this, 6);
-        row.addView(qr, qrParams);
-        Button barcode = Ui.scanButton(this, "バーコード", "読み取る");
-        barcode.setOnClickListener(
-                view -> startScan(Scan.MODE_BARCODE));
-        LinearLayout.LayoutParams barcodeParams =
-                new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        barcodeParams.leftMargin = Ui.dp(this, 6);
-        row.addView(barcode, barcodeParams);
-        card.addView(row);
+    private void buildScanCard() {
+        scanCard.removeAllViews();
+        LinearLayout card = scanCard;
+        // Compact 2x2 grid so the history card keeps its space:
+        // QR / barcode on top, photo / video below.
+        card.addView(buttonRow(
+                "QRコード", view -> startScan(Scan.MODE_QR),
+                "バーコード", view -> startScan(Scan.MODE_BARCODE)));
+        LinearLayout second = buttonRow(
+                "写真", view -> CameraLauncher.launch(this, false),
+                "ビデオ", view -> CameraLauncher.launch(this, true));
+        card.addView(second, Ui.matchWrapTop(this, 8));
         TextView desc = Ui.text(this,
                 "結果に写真が出ます。複数あるときは選べます。"
                         + "初回だけカメラの許可が要ります。",
                 13, Ui.MUTED, false);
         card.addView(desc, Ui.matchWrapTop(this, 12));
-        return card;
+        TextView target = Ui.text(this,
+                CameraLauncher.statusLabel(this), 13, Ui.INK, false);
+        card.addView(target, Ui.matchWrapTop(this, 12));
+        Button choose = Ui.plainButton(this, "起動するカメラを選ぶ");
+        choose.setOnClickListener(view -> chooseCamera());
+        card.addView(choose, Ui.matchWrapTop(this, 8));
+    }
+
+    private LinearLayout buttonRow(String leftLabel,
+                                   View.OnClickListener leftAction,
+                                   String rightLabel,
+                                   View.OnClickListener rightAction) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button left = Ui.compactButton(this, leftLabel);
+        left.setOnClickListener(leftAction);
+        LinearLayout.LayoutParams leftParams =
+                new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        leftParams.rightMargin = Ui.dp(this, 4);
+        row.addView(left, leftParams);
+        Button right = Ui.compactButton(this, rightLabel);
+        right.setOnClickListener(rightAction);
+        LinearLayout.LayoutParams rightParams =
+                new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rightParams.leftMargin = Ui.dp(this, 4);
+        row.addView(right, rightParams);
+        return row;
+    }
+
+    /** Pick which camera app the photo / video buttons (home and
+     * widget) open: the standard camera, or any installed camera
+     * app. Before the first pick, Open Camera wins when
+     * present. Photo and video share the choice. */
+    private void chooseCamera() {
+        List<CameraLauncher.Candidate> candidates =
+                CameraLauncher.candidates(this);
+        String[] labels = new String[candidates.size() + 1];
+        labels[0] = "標準カメラ";
+        for (int i = 0; i < candidates.size(); i++) {
+            labels[i + 1] = candidates.get(i).label;
+        }
+        String stored = CameraLauncher.storedTarget(this);
+        int checked = 0;
+        if (stored == null) {
+            for (int i = 0; i < candidates.size(); i++) {
+                if (CameraLauncher.OPEN_CAMERA_PACKAGE.equals(
+                        candidates.get(i).packageName)) {
+                    checked = i + 1;
+                    break;
+                }
+            }
+        } else if (!CameraLauncher.STANDARD.equals(stored)) {
+            for (int i = 0; i < candidates.size(); i++) {
+                if (stored.equals(candidates.get(i).packageName)) {
+                    checked = i + 1;
+                    break;
+                }
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("起動するカメラ")
+                .setSingleChoiceItems(labels, checked,
+                        (dialog, which) -> {
+                            CameraLauncher.setTarget(this, which == 0
+                                    ? CameraLauncher.STANDARD
+                                    : candidates.get(which - 1)
+                                            .packageName);
+                            dialog.dismiss();
+                            buildScanCard();
+                        })
+                .setNegativeButton("キャンセル", null)
+                .show();
     }
 
     private void startScan(int mode) {

@@ -13,12 +13,15 @@ import android.widget.Toast;
 
 /** Display-item settings for one placed widget, shown when the
  * widget is placed and again on reconfigure (long-press the
- * widget, Android 12+). Default is both buttons shown; hiding one
- * only affects this widget instance. At least one stays visible. */
+ * widget, Android 12+). Default is all four buttons shown;
+ * hiding one only affects this widget instance. At least one
+ * stays visible. */
 public class WidgetConfigureActivity extends Activity {
     private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
     private Switch qrSwitch;
     private Switch barcodeSwitch;
+    private Switch photoSwitch;
+    private Switch videoSwitch;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,6 +59,10 @@ public class WidgetConfigureActivity extends Activity {
                 Scan.widgetShowsQr(this, widgetId));
         barcodeSwitch = addRow(card, "バーコードボタン",
                 Scan.widgetShowsBarcode(this, widgetId));
+        photoSwitch = addRow(card, "写真ボタン",
+                Scan.widgetShowsPhoto(this, widgetId));
+        videoSwitch = addRow(card, "ビデオボタン",
+                Scan.widgetShowsVideo(this, widgetId));
         root.addView(card, Ui.matchWrapTop(this, 14));
 
         Button done = Ui.primaryButton(this, "完了");
@@ -80,13 +87,15 @@ public class WidgetConfigureActivity extends Activity {
     private void saveAndFinish() {
         boolean qr = qrSwitch.isChecked();
         boolean barcode = barcodeSwitch.isChecked();
-        if (!qr && !barcode) {
+        boolean photo = photoSwitch.isChecked();
+        boolean video = videoSwitch.isChecked();
+        if (!qr && !barcode && !photo && !video) {
             Toast.makeText(this,
-                    "どちらか1つは表示してください",
+                    "どれか1つは表示してください",
                     Toast.LENGTH_SHORT).show();
             return;
         }
-        Scan.setWidgetItems(this, widgetId, qr, barcode);
+        Scan.setWidgetItems(this, widgetId, qr, barcode, photo, video);
         AppWidgetManager manager = AppWidgetManager.getInstance(this);
         ScanWidgetProvider.updateWidget(this, manager, widgetId);
         Intent result = new Intent();

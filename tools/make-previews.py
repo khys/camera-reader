@@ -87,6 +87,18 @@ def scan_button(draw, x, y, w, label):
     return y + h
 
 
+def compact_button(draw, x, y, w, label):
+    h = 56 * S
+    draw.rounded_rectangle([x, y, x + w, y + h], radius=12 * S,
+                           fill=ACCENT_LIGHT, outline=BORDER, width=S)
+    fnt = font(16, bold=True)
+    tw = draw.textlength(label, font=fnt)
+    assert tw <= w - 16 * S, (label, tw, w)
+    draw.text((x + (w - tw) / 2, y + 14 * S), label, font=fnt,
+              fill=INK)
+    return y + h
+
+
 def plain_button(draw, x, y, w, label, bold=False):
     h = 52 * S
     draw.rounded_rectangle([x, y, x + w, y + h], radius=10 * S,
@@ -115,17 +127,32 @@ def home_preview():
                    "QRコードとバーコードを読み取ります。"
                    "内容は確認してから開きます。", 13, MUTED)
 
-    # Scan card: two buttons + description.
+    # Scan card: compact 2x2 grid (QR / barcode / photo / video),
+    # description, camera target status (long fallback label is
+    # the worst case) and the chooser button.
     desc = ("結果に写真が出ます。複数あるときは選べます。"
             "初回だけカメラの許可が要ります。")
-    h = 16 * S + 76 * S + 12 * S + wrapped_h(desc, 13, inner) + 16 * S
+    target = ("起動先: 選択したカメラアプリが見つからないため、"
+              "標準カメラを開きます")
+    h = (16 * S + 56 * S + 8 * S + 56 * S + 12 * S
+         + wrapped_h(desc, 13, inner) + 12 * S
+         + wrapped_h(target, 13, inner) + 8 * S + 52 * S + 16 * S)
     card(draw, x, y + 16 * S, w, h)
-    bw = (inner - 12 * S) // 2
-    scan_button(draw, x + 16 * S, y + 32 * S, bw, "QRコード")
-    scan_button(draw, x + 16 * S + bw + 12 * S, y + 32 * S, bw,
-                "バーコード")
-    text_block(draw, x + 16 * S, y + 32 * S + 76 * S + 12 * S,
-               desc, 13, MUTED, max_width=inner)
+    bw = (inner - 8 * S) // 2
+    by = y + 32 * S
+    compact_button(draw, x + 16 * S, by, bw, "QRコード")
+    compact_button(draw, x + 16 * S + bw + 8 * S, by, bw,
+                   "バーコード")
+    by += 56 * S + 8 * S
+    compact_button(draw, x + 16 * S, by, bw, "写真")
+    compact_button(draw, x + 16 * S + bw + 8 * S, by, bw, "ビデオ")
+    cy = by + 56 * S + 12 * S
+    cy = text_block(draw, x + 16 * S, cy, desc, 13, MUTED,
+                    max_width=inner)
+    cy = text_block(draw, x + 16 * S, cy + 12 * S, target, 13,
+                    INK, max_width=inner)
+    plain_button(draw, x + 16 * S, cy + 8 * S, inner,
+                 "起動するカメラを選ぶ")
     y = y + 16 * S + h
 
     # History card with long entries (worst case) + delete buttons.
@@ -335,37 +362,55 @@ def result_jan_preview():
 
 
 def widget_preview():
-    # Both buttons at 4x2 cells, QR only at narrow width.
-    img = Image.new("RGB", (W, 420), (0xE8, 0xEA, 0xEE))
+    # Four compact tiles at 4x2 cells, then QR+photo only at a
+    # narrow width. Labels auto-size down in the real widget;
+    # the preview computes the fitted size the same way and
+    # asserts it stays readable (>= 8sp floor).
+    img = Image.new("RGB", (W, 560), (0xE8, 0xEA, 0xEE))
     draw = ImageDraw.Draw(img)
-    glyph_qr = Image.open(os.path.join(
-        ROOT, "app/src/main/res/drawable-xxxhdpi/ic_widget_qr.png"))
-    glyph_bc = Image.open(os.path.join(
-        ROOT, "app/src/main/res/drawable-xxxhdpi/ic_widget_barcode.png"))
+    glyphs = {}
+    for name in ("qr", "barcode", "camera", "video"):
+        glyphs[name] = Image.open(os.path.join(
+            ROOT, "app/src/main/res/drawable-xxxhdpi/"
+            "ic_widget_%s.png" % name))
 
     def cell(x, y, w, h, glyph, label):
         draw.rectangle([x, y, x + w, y + h], fill=CHARCOAL_CELL)
-        g = glyph.resize((34 * S, 34 * S), Image.LANCZOS)
-        img.paste(g, (x + (w - 34 * S) // 2, y + 14 * S), g)
-        fnt = font(14, bold=True)
-        tw = draw.textlength(label, font=fnt)
-        draw.text((x + (w - tw) / 2, y + 54 * S), label,
-                  font=fnt, fill=WHITE)
+        g = glyph.resize((26 * S, 26 * S), Image.LANCZOS)
+        img.paste(g, (x + (w - 26 * S) // 2, y + 10 * S), g)
+        sp = 12
+        while sp > 8 and draw.textlength(
+                label, font=font(sp, bold=True)) > w - 4 * S:
+            sp -= 1
+        tw = draw.textlength(label, font=font(sp, bold=True))
+        assert tw <= w - 2 * S, (label, sp, tw, w)
+        draw.text((x + (w - tw) / 2, y + 40 * S), label,
+                  font=font(sp, bold=True), fill=WHITE)
+        return sp
 
-    # 4x2 widget: square corners (launcher crops).
-    draw.rectangle([16 * S, 16 * S, W - 16 * S, 16 * S + 96 * S],
+    # 4x2 widget, all four tiles: square corners (launcher
+    # crops), 4dp padding, 4dp gaps between tiles.
+    draw.rectangle([16 * S, 16 * S, W - 16 * S, 16 * S + 80 * S],
                    fill=CHARCOAL)
-    cw = (W - 32 * S - 12 * S - 6 * S) // 2
-    cell(16 * S + 6 * S, 16 * S + 6 * S, cw, 84 * S, glyph_qr,
-         "QRコード")
-    cell(16 * S + 6 * S + cw + 6 * S, 16 * S + 6 * S, cw, 84 * S,
-         glyph_bc, "バーコード")
-    # QR-only narrow widget.
-    draw.rectangle([16 * S, 128 * S, 16 * S + 110 * S, 128 * S + 96 * S],
-                   fill=CHARCOAL)
-    cell(16 * S + 6 * S, 128 * S + 6 * S, 98 * S, 84 * S, glyph_qr,
-         "QRコード")
-    img.crop((0, 0, W, 240 * S)).save(
+    inner = W - 32 * S - 8 * S
+    cw = (inner - 3 * 4 * S) // 4
+    labels = [("qr", "QRコード"), ("barcode", "バーコード"),
+              ("camera", "写真"), ("video", "ビデオ")]
+    sizes = []
+    for i, (name, label) in enumerate(labels):
+        sizes.append(cell(16 * S + 4 * S + i * (cw + 4 * S),
+                          16 * S + 4 * S, cw, 72 * S,
+                          glyphs[name], label))
+    print("widget 4-tile fitted label sizes (sp):", sizes)
+    # QR+photo only, narrow width.
+    draw.rectangle([16 * S, 112 * S, 16 * S + 150 * S,
+                    112 * S + 80 * S], fill=CHARCOAL)
+    cw2 = (150 * S - 8 * S - 4 * S) // 2
+    cell(16 * S + 4 * S, 112 * S + 4 * S, cw2, 72 * S,
+         glyphs["qr"], "QRコード")
+    cell(16 * S + 4 * S + cw2 + 4 * S, 112 * S + 4 * S, cw2,
+         72 * S, glyphs["camera"], "写真")
+    img.crop((0, 0, W, 208 * S)).save(
         os.path.join(OUT, "widget.png"))
     print("wrote preview/widget.png")
 

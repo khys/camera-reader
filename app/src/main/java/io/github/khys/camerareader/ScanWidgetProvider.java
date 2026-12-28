@@ -9,11 +9,12 @@ import android.content.Intent;
 import android.view.View;
 import android.widget.RemoteViews;
 
-/** Dark two-button widget (QR / barcode) on a square charcoal
- * background; corner rounding is left to the launcher crop.
- * Buttons start scanning directly. Each placed widget can hide
- * one button via its display-item settings; the default shows
- * both. */
+/** Dark four-button widget (QR / barcode / photo / video) on a
+ * square charcoal background; corner rounding is left to the
+ * launcher crop. Scan buttons start scanning directly; the
+ * photo / video buttons open the chosen camera app in that
+ * mode. Each placed widget can hide buttons via its
+ * display-item settings; the default shows all four. */
 public class ScanWidgetProvider extends AppWidgetProvider {
 
     @Override
@@ -38,18 +39,32 @@ public class ScanWidgetProvider extends AppWidgetProvider {
         boolean showQr = Scan.widgetShowsQr(context, widgetId);
         boolean showBarcode =
                 Scan.widgetShowsBarcode(context, widgetId);
-        if (!showQr && !showBarcode) {
+        boolean showPhoto =
+                Scan.widgetShowsPhoto(context, widgetId);
+        boolean showVideo =
+                Scan.widgetShowsVideo(context, widgetId);
+        if (!showQr && !showBarcode && !showPhoto && !showVideo) {
             showQr = true;
             showBarcode = true;
+            showPhoto = true;
+            showVideo = true;
         }
         views.setViewVisibility(R.id.widget_qr,
                 showQr ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_barcode,
                 showBarcode ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_photo,
+                showPhoto ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_video,
+                showVideo ? View.VISIBLE : View.GONE);
         views.setOnClickPendingIntent(R.id.widget_qr,
                 scanIntent(context, Scan.MODE_QR, widgetId));
         views.setOnClickPendingIntent(R.id.widget_barcode,
                 scanIntent(context, Scan.MODE_BARCODE, widgetId));
+        views.setOnClickPendingIntent(R.id.widget_photo,
+                cameraIntent(context, widgetId, false));
+        views.setOnClickPendingIntent(R.id.widget_video,
+                cameraIntent(context, widgetId, true));
         manager.updateAppWidget(widgetId, views);
     }
 
@@ -70,6 +85,19 @@ public class ScanWidgetProvider extends AppWidgetProvider {
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         return PendingIntent.getActivity(context,
                 widgetId * 10 + mode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT
+                        | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent cameraIntent(Context context,
+                                              int widgetId,
+                                              boolean video) {
+        Intent intent = new Intent(context, ScanEntryActivity.class);
+        intent.putExtra(Scan.EXTRA_CAMERA_VIDEO, video);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(context,
+                widgetId * 10 + (video ? 3 : 2), intent,
                 PendingIntent.FLAG_UPDATE_CURRENT
                         | PendingIntent.FLAG_IMMUTABLE);
     }

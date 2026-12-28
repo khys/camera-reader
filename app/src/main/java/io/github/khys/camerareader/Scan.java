@@ -14,6 +14,10 @@ final class Scan {
     static final int MODE_BARCODE = 1;
 
     static final String EXTRA_MODE = "mode";
+    /** Widget photo/video buttons: open the chosen camera app
+     * instead of scanning; true for video, false for photo.
+     * Absent means a scan button. */
+    static final String EXTRA_CAMERA_VIDEO = "camera_video";
     static final String EXTRA_RAW_VALUE = "raw_value";
     static final String EXTRA_FORMAT = "format";
     /** True when the result comes from a fresh scan (save to
@@ -99,8 +103,8 @@ final class Scan {
         prefs(context).edit().putInt("widget_method", method).apply();
     }
 
-    /** Per-widget display items; default is both buttons shown so
-     * the widget stands alone as a single-app widget. */
+    /** Per-widget display items; default is all four buttons
+     * shown so the widget stands alone as a single-app widget. */
     static boolean widgetShowsQr(Context context, int widgetId) {
         return prefs(context).getBoolean("widget_" + widgetId + "_qr", true);
     }
@@ -110,11 +114,24 @@ final class Scan {
                 "widget_" + widgetId + "_barcode", true);
     }
 
+    static boolean widgetShowsPhoto(Context context, int widgetId) {
+        return prefs(context).getBoolean(
+                "widget_" + widgetId + "_photo", true);
+    }
+
+    static boolean widgetShowsVideo(Context context, int widgetId) {
+        return prefs(context).getBoolean(
+                "widget_" + widgetId + "_video", true);
+    }
+
     static void setWidgetItems(Context context, int widgetId,
-                               boolean qr, boolean barcode) {
+                               boolean qr, boolean barcode,
+                               boolean photo, boolean video) {
         prefs(context).edit()
                 .putBoolean("widget_" + widgetId + "_qr", qr)
                 .putBoolean("widget_" + widgetId + "_barcode", barcode)
+                .putBoolean("widget_" + widgetId + "_photo", photo)
+                .putBoolean("widget_" + widgetId + "_video", video)
                 .apply();
     }
 
@@ -122,6 +139,8 @@ final class Scan {
         prefs(context).edit()
                 .remove("widget_" + widgetId + "_qr")
                 .remove("widget_" + widgetId + "_barcode")
+                .remove("widget_" + widgetId + "_photo")
+                .remove("widget_" + widgetId + "_video")
                 .apply();
     }
 }

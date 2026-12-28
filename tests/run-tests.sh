@@ -1,6 +1,6 @@
 #!/bin/bash
 # JVM tests for pure logic (ReportSender payload/JSON handling,
-# Scan JAN-code detection). Compiles against android.jar and the
+# Scan JAN-code detection, CameraLauncher target choice). Compiles against android.jar and the
 # ML Kit barcode classes from the local Maven repository; runs on
 # the JVM.
 set -e
@@ -20,6 +20,10 @@ javac -encoding UTF-8 -cp "$AJAR" -d "$OUT" \
   "$SRC/ReportSender.java" \
   tests/ReportSenderTest.java
 java -cp "$OUT:$AJAR" io.github.khys.camerareader.ReportSenderTest
+javac -encoding UTF-8 -cp "$AJAR" -d "$OUT" \
+  "$SRC/CameraLauncher.java" "$SRC/ReportLog.java" "$SRC/History.java" \
+  tests/CameraLauncherTest.java
+java -cp "$OUT:$AJAR" io.github.khys.camerareader.CameraLauncherTest
 BARCODE_AAR="$TC/local-maven/com/google/mlkit/barcode-scanning-common/17.0.0/barcode-scanning-common-17.0.0.aar"
 if [ ! -f "$BARCODE_AAR" ]; then
   # CI has no prefetched local Maven repository; fetch the same

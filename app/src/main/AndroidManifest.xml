@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- versionCode 2 / versionName 1.1 — keep in sync with app/build.gradle -->
+<!-- versionCode 3 / versionName 1.2 — keep in sync with app/build.gradle -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Requested the first time scanning is used. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -8,18 +8,33 @@
     <uses-feature android:name="android.hardware.camera.any"
         android:required="false" />
     <!-- Lets the result screen check whether the price checker
-         app is installed before showing its button. -->
+         app is installed before showing its button, and lets the
+         camera button find installed camera apps to offer as
+         launch targets. -->
     <queries>
         <package android:name="io.github.khys.pricechecker" />
+        <package android:name="net.sourceforge.opencamera" />
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE" />
+        </intent>
     </queries>
 
-    <application android:name=".ScanApp" android:label="スキャン"
+    <application android:name="io.github.khys.camerareader.ScanApp" android:label="スキャン"
         android:theme="@style/AppTheme"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true"
+        <activity android:name="io.github.khys.camerareader.MainActivity" android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
@@ -27,21 +42,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ScanEntryActivity" android:exported="true"
+        <activity android:name="io.github.khys.camerareader.ScanEntryActivity" android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@style/EntryTheme" />
-        <activity android:name=".ScanActivity" android:exported="false"
+        <activity android:name="io.github.khys.camerareader.ScanActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/CameraTheme" />
-        <activity android:name=".ResultActivity" android:exported="false"
+        <activity android:name="io.github.khys.camerareader.ResultActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity android:name=".WidgetConfigureActivity"
+        <activity android:name="io.github.khys.camerareader.WidgetConfigureActivity"
             android:exported="true" android:label="ウィジェットの表示項目">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
-        <receiver android:name=".ScanWidgetProvider"
+        <receiver android:name="io.github.khys.camerareader.ScanWidgetProvider"
             android:exported="true" android:label="スキャン">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

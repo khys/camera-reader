@@ -6,7 +6,7 @@ plus a teal accent on a pale ground. All ink stays inside the
 adaptive-icon safe circle (radius 33 of the 108 canvas, centre
 54,54); the script measures the farthest inked pixel and fails if
 it leaves the safe radius. Also generates the white widget glyphs
-(QR / barcode) and a masked preview.
+(QR / barcode / camera / video) and a masked preview.
 Run: python3 tools/make-icons.py
 """
 import math
@@ -68,6 +68,45 @@ def draw_barcode_glyph(size, ink, accent):
     return img.resize((size, size), Image.LANCZOS)
 
 
+def draw_camera_glyph(size, ink, accent):
+    """Camera body with lens, 108 canvas coords."""
+    img = Image.new("RGBA", (size * SS, size * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    s = size * SS / 108.0
+    # Top bump.
+    d.rounded_rectangle([42 * s, 30 * s, 66 * s, 42 * s],
+                        radius=4 * s, fill=ink)
+    # Body outline.
+    d.rounded_rectangle([26 * s, 38 * s, 82 * s, 78 * s],
+                        radius=8 * s, outline=ink,
+                        width=max(1, round(6 * s)))
+    # Lens ring and centre.
+    d.ellipse([42 * s, 46 * s, 66 * s, 70 * s], outline=ink,
+              width=max(1, round(5.5 * s)))
+    d.ellipse([49.5 * s, 53.5 * s, 58.5 * s, 62.5 * s], fill=accent)
+    # Shutter dot.
+    d.ellipse([70 * s, 44 * s, 76 * s, 50 * s], fill=accent)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def draw_video_glyph(size, ink, accent):
+    """Camcorder body with a play triangle, 108 canvas coords."""
+    img = Image.new("RGBA", (size * SS, size * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    s = size * SS / 108.0
+    # Body outline.
+    d.rounded_rectangle([24 * s, 38 * s, 70 * s, 74 * s],
+                        radius=8 * s, outline=ink,
+                        width=max(1, round(6 * s)))
+    # Viewfinder wedge on the right.
+    d.polygon([(72 * s, 48 * s), (86 * s, 40 * s), (86 * s, 72 * s),
+               (72 * s, 64 * s)], fill=ink)
+    # Play triangle.
+    d.polygon([(42 * s, 48 * s), (42 * s, 64 * s), (56 * s, 56 * s)],
+              fill=accent)
+    return img.resize((size, size), Image.LANCZOS)
+
+
 def farthest_ink(img):
     """Farthest inked pixel from centre, in 108-canvas units."""
     alpha = img.split()[3]
@@ -120,6 +159,10 @@ def main():
              "drawable-" + name, "ic_widget_qr.png")
         save(draw_barcode_glyph(px * 34 // 48, WHITE, (0x4C, 0xC3, 0xC7, 255)),
              "drawable-" + name, "ic_widget_barcode.png")
+        save(draw_camera_glyph(px * 34 // 48, WHITE, (0x4C, 0xC3, 0xC7, 255)),
+             "drawable-" + name, "ic_widget_camera.png")
+        save(draw_video_glyph(px * 34 // 48, WHITE, (0x4C, 0xC3, 0xC7, 255)),
+             "drawable-" + name, "ic_widget_video.png")
 
     # Masked preview: circle / squircle / rounded-square crops.
     preview = Image.new("RGBA", (432 * 3 + 40, 432), (0xF7, 0xF8, 0xFA, 255))
