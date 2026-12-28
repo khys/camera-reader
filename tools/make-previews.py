@@ -362,58 +362,80 @@ def result_jan_preview():
 
 
 def widget_preview():
-    # Four compact tiles at 4x2 cells, then QR+photo only at a
-    # narrow width. Labels auto-size down in the real widget;
-    # the preview computes the fitted size the same way and
-    # asserts it stays readable (>= 8sp floor).
-    img = Image.new("RGB", (W, 560), (0xE8, 0xEA, 0xEE))
-    draw = ImageDraw.Draw(img)
+    # Strict cases based on the real placement that looked
+    # cramped: about two columns wide (160-180dp) with four
+    # tiles, at normal and 1.3x font. Labels are the short
+    # QR / コード / 写真 / ビデオ; the text size mirrors
+    # Scan.widgetLabelTextSizeSp (3dp padding, 2dp gaps, longest
+    # label 3 full-width characters) and each label is asserted
+    # to fit its tile with the measured glyph width, not just
+    # the em estimate.
     glyphs = {}
     for name in ("qr", "barcode", "camera", "video"):
         glyphs[name] = Image.open(os.path.join(
             ROOT, "app/src/main/res/drawable-xxxhdpi/"
             "ic_widget_%s.png" % name))
-
-    def cell(x, y, w, h, glyph, label):
-        draw.rectangle([x, y, x + w, y + h], fill=CHARCOAL_CELL)
-        g = glyph.resize((26 * S, 26 * S), Image.LANCZOS)
-        img.paste(g, (x + (w - 26 * S) // 2, y + 10 * S), g)
-        sp = 12
-        while sp > 8 and draw.textlength(
-                label, font=font(sp, bold=True)) > w - 4 * S:
-            sp -= 1
-        tw = draw.textlength(label, font=font(sp, bold=True))
-        assert tw <= w - 2 * S, (label, sp, tw, w)
-        draw.text((x + (w - tw) / 2, y + 40 * S), label,
-                  font=font(sp, bold=True), fill=WHITE)
-        return sp
-
-    # 4x2 widget, all four tiles: square corners (launcher
-    # crops), 4dp padding, 4dp gaps between tiles.
-    draw.rectangle([16 * S, 16 * S, W - 16 * S, 16 * S + 80 * S],
-                   fill=CHARCOAL)
-    inner = W - 32 * S - 8 * S
-    cw = (inner - 3 * 4 * S) // 4
-    labels = [("qr", "QRコード"), ("barcode", "バーコード"),
+    labels = [("qr", "QR"), ("barcode", "コード"),
               ("camera", "写真"), ("video", "ビデオ")]
-    sizes = []
-    for i, (name, label) in enumerate(labels):
-        sizes.append(cell(16 * S + 4 * S + i * (cw + 4 * S),
-                          16 * S + 4 * S, cw, 72 * S,
-                          glyphs[name], label))
-    print("widget 4-tile fitted label sizes (sp):", sizes)
-    # QR+photo only, narrow width.
-    draw.rectangle([16 * S, 112 * S, 16 * S + 150 * S,
-                    112 * S + 80 * S], fill=CHARCOAL)
-    cw2 = (150 * S - 8 * S - 4 * S) // 2
-    cell(16 * S + 4 * S, 112 * S + 4 * S, cw2, 72 * S,
-         glyphs["qr"], "QRコード")
-    cell(16 * S + 4 * S + cw2 + 4 * S, 112 * S + 4 * S, cw2,
-         72 * S, glyphs["camera"], "写真")
-    img.crop((0, 0, W, 208 * S)).save(
-        os.path.join(OUT, "widget.png"))
-    print("wrote preview/widget.png")
 
+    def label_sp(width_dp, tiles, font_scale):
+        tile = (width_dp - 6 - 2 * (tiles - 1)) / tiles
+        fit = (tile - 2) / (3 * font_scale)
+        stepped = int(fit * 2) / 2
+        return max(8.0, min(12.0, stepped)), tile
+
+    def draw_widget(draw, img, x, y, width_dp, height_dp,
+                    shown, font_scale):
+        sp, tile = label_sp(width_dp, len(shown), font_scale)
+        fnt = ImageFont.truetype(
+            FONT_BOLD, round(sp * S * font_scale))
+        draw.rectangle([x, y, x + width_dp * S,
+                        y + height_dp * S], fill=CHARCOAL)
+        sizes = []
+        for i, (name, label) in enumerate(shown):
+            cx = x + round((3 + i * (tile + 2)) * S)
+            cw = round(tile * S)
+            draw.rectangle([cx, y + 3 * S, cx + cw,
+                            y + (height_dp - 3) * S],
+                           fill=CHARCOAL_CELL)
+            g = glyphs[name].resize((24 * S, 24 * S),
+                                    Image.LANCZOS)
+            gy = y + (height_dp * S - 24 * S
+                      - round(sp * font_scale * 1.35 * S)) // 2
+            img.paste(g, (cx + (cw - 24 * S) // 2, gy), g)
+            tw = draw.textlength(label, font=fnt)
+            assert tw <= cw - 2 * S, (label, sp, tw, cw)
+            draw.text((cx + (cw - tw) / 2, gy + 26 * S), label,
+                      font=fnt, fill=WHITE)
+            sizes.append(sp)
+        return sizes
+
+    cases = [
+        ("170dp 4タイル フォント1.0（実機配置相当）",
+         170, 64, labels, 1.0),
+        ("160dp 4タイル フォント1.3（最悪ケース）",
+         160, 64, labels, 1.3),
+        ("180dp 4タイル フォント1.3",
+         180, 64, labels, 1.3),
+        ("320dp 4タイル フォント1.3（広い配置）",
+         320, 80, labels, 1.3),
+        ("150dp 2タイル フォント1.3（QR＋写真のみ）",
+         150, 64, [labels[0], labels[2]], 1.3),
+    ]
+    img = Image.new("RGB", (W, 1100), (0xE8, 0xEA, 0xEE))
+    draw = ImageDraw.Draw(img)
+    y = 12 * S
+    for caption, width_dp, height_dp, shown, font_scale in cases:
+        draw.text((16 * S, y), caption, font=font(11), fill=INK)
+        y += 18 * S
+        x = 16 * S if width_dp <= 288 else 0
+        sizes = draw_widget(draw, img, x, y, width_dp,
+                            height_dp, shown, font_scale)
+        print("widget case %s: label sizes (sp) %s"
+              % (caption, sizes))
+        y += (height_dp + 14) * S
+    img.crop((0, 0, W, y)).save(os.path.join(OUT, "widget.png"))
+    print("wrote preview/widget.png")
 
 def main():
     os.makedirs(OUT, exist_ok=True)

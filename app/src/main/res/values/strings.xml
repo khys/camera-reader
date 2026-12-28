@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">スキャン</string>
-    <string name="widget_scan_description">QRコード・バーコード・写真・ビデオのボタン</string>
+    <string name="widget_scan_description">QR・コード・写真・ビデオのボタン</string>
 </resources>

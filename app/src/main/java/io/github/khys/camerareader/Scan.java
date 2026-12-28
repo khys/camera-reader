@@ -79,6 +79,28 @@ final class Scan {
         return mode == MODE_QR ? "QRコード" : "バーコード";
     }
 
+    /** Widget label text size (sp) for a widget of the given
+     * width. The longest labels (コード / ビデオ) are three
+     * full-width characters, so they need 3em plus the label's
+     * own 1dp padding on each side inside one tile. Tile width
+     * follows widget_scan.xml: 3dp root padding on each side and
+     * 2dp gaps between tiles. autoSizeTextType did not shrink
+     * labels in the launcher host on a real device (the full
+     * QRコード / バーコード labels were ellipsized), so the
+     * provider sets this size explicitly instead. Unknown width
+     * assumes a narrow two-column placement. */
+    static float widgetLabelTextSizeSp(int widgetWidthDp,
+                                       int visibleTiles,
+                                       float fontScale) {
+        int width = widgetWidthDp > 0 ? widgetWidthDp : 160;
+        int tiles = Math.max(1, Math.min(4, visibleTiles));
+        float scale = fontScale > 0 ? fontScale : 1f;
+        float tileDp = (width - 6f - 2f * (tiles - 1)) / tiles;
+        float fitSp = (tileDp - 2f) / (3f * scale);
+        float stepped = (float) Math.floor(fitSp * 2f) / 2f;
+        return Math.max(8f, Math.min(12f, stepped));
+    }
+
     static String formatLabel(int format) {
         switch (format) {
             case Barcode.FORMAT_QR_CODE: return "QRコード";

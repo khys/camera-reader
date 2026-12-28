@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -23,6 +25,15 @@ public class ScanWidgetProvider extends AppWidgetProvider {
         for (int widgetId : widgetIds) {
             updateWidget(context, manager, widgetId);
         }
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context,
+                                          AppWidgetManager manager,
+                                          int widgetId,
+                                          Bundle newOptions) {
+        // Resizing changes how much room each label has.
+        updateWidget(context, manager, widgetId);
     }
 
     @Override
@@ -57,6 +68,23 @@ public class ScanWidgetProvider extends AppWidgetProvider {
                 showPhoto ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_video,
                 showVideo ? View.VISIBLE : View.GONE);
+        int visible = (showQr ? 1 : 0) + (showBarcode ? 1 : 0)
+                + (showPhoto ? 1 : 0) + (showVideo ? 1 : 0);
+        Bundle options = manager.getAppWidgetOptions(widgetId);
+        int widthDp = options == null ? 0 : options.getInt(
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        float fontScale = context.getResources()
+                .getConfiguration().fontScale;
+        float labelSp = Scan.widgetLabelTextSizeSp(
+                widthDp, visible, fontScale);
+        views.setTextViewTextSize(R.id.widget_qr_label,
+                TypedValue.COMPLEX_UNIT_SP, labelSp);
+        views.setTextViewTextSize(R.id.widget_barcode_label,
+                TypedValue.COMPLEX_UNIT_SP, labelSp);
+        views.setTextViewTextSize(R.id.widget_photo_label,
+                TypedValue.COMPLEX_UNIT_SP, labelSp);
+        views.setTextViewTextSize(R.id.widget_video_label,
+                TypedValue.COMPLEX_UNIT_SP, labelSp);
         views.setOnClickPendingIntent(R.id.widget_qr,
                 scanIntent(context, Scan.MODE_QR, widgetId));
         views.setOnClickPendingIntent(R.id.widget_barcode,
