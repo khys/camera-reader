@@ -7,6 +7,7 @@ tests/build/
 *.aab
 *.idsig
 *.keystore
-preview/
+preview/shots/
+preview/*-check.md
 local.properties
 __pycache__/
