@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Worst-case layout previews (preview/*.png) rendered with PIL.
 
-These mirror the programmatic layouts in MainActivity /
-ResultActivity / widget_scan.xml at 320dp width with 1.3x font
-scale, a long URL, and the status-bar inset, so overflow and
-overlap can be checked before the app reaches a device.
+These mirror the Compose layouts in MainActivity / ResultActivity /
+ScanActivity (frozen multi-code selection) /
+WidgetConfigureActivity and the Glance widget tiles at 320dp width
+with 1.3x font scale, a long URL, and the status-bar inset, so
+overflow and overlap can be checked before the app reaches a device.
+Sizes follow FlatTheme (buttons 48dp/15sp, tile buttons 56dp/16sp).
+tests/check-screen-previews.sh requires one preview per screen.
 Run: python3 tools/make-previews.py
 """
 import os
@@ -19,7 +22,9 @@ FONT_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 
 BG = (0xF7, 0xF8, 0xFA)
 CARD = (0xFF, 0xFF, 0xFF)
-BORDER = (0xE7, 0xEB, 0xEF)
+BORDER = (0xDC, 0xE0, 0xE4)
+NAVY = (0x23, 0x2F, 0x3E)
+SECONDARY = (0xF2, 0xF4, 0xF6)
 INK = (0x23, 0x2F, 0x3E)
 MUTED = (0x6B, 0x76, 0x84)
 ACCENT = (0x14, 0x7D, 0x82)
@@ -100,12 +105,13 @@ def compact_button(draw, x, y, w, label):
 
 
 def plain_button(draw, x, y, w, label, bold=False):
-    h = 52 * S
-    draw.rounded_rectangle([x, y, x + w, y + h], radius=10 * S,
-                           fill=CARD, outline=BORDER, width=S)
-    fnt = font(16, bold=bold)
+    h = 48 * S
+    draw.rounded_rectangle([x, y, x + w, y + h], radius=9 * S,
+                           fill=SECONDARY, outline=BORDER, width=S)
+    fnt = font(15, bold=bold)
     tw = draw.textlength(label, font=fnt)
-    draw.text((x + (w - tw) / 2, y + 12 * S), label, font=fnt,
+    assert tw <= w - 16 * S, (label, tw, w)
+    draw.text((x + (w - tw) / 2, y + 10 * S), label, font=fnt,
               fill=INK)
     return y + h
 
@@ -301,12 +307,12 @@ def result_preview():
                                radius=10 * S, fill=fill,
                                outline=BORDER if fill == CARD else None,
                                width=S)
-        fnt = font(16, bold=(fill == ACCENT))
+        fnt = font(16, bold=(fill == NAVY))
         tw = draw.textlength(label, font=fnt)
         draw.text((bx + (bw - tw) / 2, yy + 12 * S), label,
                   font=fnt, fill=color)
         return yy + 52 * S
-    y = button(y + 14 * S, "開く", ACCENT, (255, 255, 255))
+    y = button(y + 14 * S, "開く", NAVY, (255, 255, 255))
     half = (w - 12 * S) // 2
     button(y + 10 * S, "コピー", CARD, INK, x, half)
     y = button(y + 10 * S, "共有", CARD, INK, x + half + 12 * S, half)
@@ -345,12 +351,12 @@ def result_jan_preview():
                                radius=10 * S, fill=fill,
                                outline=BORDER if fill == CARD else None,
                                width=S)
-        fnt = font(16, bold=(fill == ACCENT))
+        fnt = font(16, bold=(fill == NAVY))
         tw = draw.textlength(label, font=fnt)
         draw.text((bx + (bw - tw) / 2, yy + 12 * S), label,
                   font=fnt, fill=color)
         return yy + 52 * S
-    y = button(y + 14 * S, "価格を調べる", ACCENT, (255, 255, 255))
+    y = button(y + 14 * S, "価格を調べる", NAVY, (255, 255, 255))
     y = button(y + 10 * S, "この番号で検索", CARD, INK)
     half = (w - 12 * S) // 2
     button(y + 10 * S, "コピー", CARD, INK, x, half)
@@ -437,12 +443,114 @@ def widget_preview():
     img.crop((0, 0, W, y)).save(os.path.join(OUT, "widget.png"))
     print("wrote preview/widget.png")
 
+def widget_config_preview():
+    img = Image.new("RGB", (W, 1200), BG)
+    draw = ImageDraw.Draw(img)
+    y = status_bar(draw) + 16 * S
+    y = text_block(draw, 16 * S, y, "ウィジェットの表示項目", 20,
+                   INK, bold=True)
+    y = text_block(draw, 16 * S, y + 6 * S,
+                   "消したボタンの分だけ、残りが広がります。"
+                   "この設定はこのウィジェットだけに効きます。",
+                   13, MUTED)
+    x, w = 16 * S, W - 32 * S
+    rows = [("QRコードボタン", True), ("バーコードボタン", True),
+            ("写真ボタン", False), ("ビデオボタン", True)]
+    h = 16 * S + len(rows) * 52 * S + 16 * S
+    card(draw, x, y + 14 * S, w, h)
+    cy = y + 14 * S + 16 * S
+    for label, on in rows:
+        fnt = font(16)
+        tw = draw.textlength(label, font=fnt)
+        assert tw <= w - 32 * S - 64 * S, (label, tw)
+        draw.text((x + 16 * S, cy + 12 * S), label, font=fnt, fill=INK)
+        # Switch: 52x32dp pill, navy when on.
+        sx = x + w - 16 * S - 52 * S
+        draw.rounded_rectangle([sx, cy + 10 * S, sx + 52 * S,
+                                cy + 42 * S], radius=16 * S,
+                               fill=NAVY if on else BORDER)
+        knob_x = sx + (24 * S if on else 4 * S)
+        draw.ellipse([knob_x, cy + 14 * S, knob_x + 24 * S,
+                      cy + 38 * S], fill=(255, 255, 255))
+        cy += 52 * S
+    y = y + 14 * S + h
+    # FlatButton: navy, 48dp, 15sp.
+    draw.rounded_rectangle([x, y + 14 * S, x + w, y + 62 * S],
+                           radius=9 * S, fill=NAVY)
+    fnt = font(15)
+    tw = draw.textlength("完了", font=fnt)
+    draw.text((x + (w - tw) / 2, y + 24 * S), "完了", font=fnt,
+              fill=(255, 255, 255))
+    img.crop((0, 0, W, y + 78 * S)).save(
+        os.path.join(OUT, "widget-config-320-font13.png"))
+    print("wrote preview/widget-config-320-font13.png")
+
+
+def scan_preview():
+    # Frozen multi-code selection (dark panel) at worst case:
+    # long URL card + JAN card + Wi-Fi card.
+    img = Image.new("RGB", (W, 1600), CHARCOAL)
+    draw = ImageDraw.Draw(img)
+    y = 24 * S  # status-bar inset
+    photo_h = 200 * S
+    draw.rectangle([0, y, W, y + photo_h], fill=(0xDD, 0xE3, 0xE8))
+    for i, qx in enumerate((40 * S, 190 * S)):
+        draw.rectangle([qx, y + 50 * S, qx + 90 * S, y + 140 * S],
+                       fill=(255, 255, 255))
+        draw.rounded_rectangle(
+            [qx - 4 * S, y + 46 * S, qx + 94 * S, y + 144 * S],
+            radius=6 * S, outline=(0x4C, 0xC3, 0xC7), width=3 * S)
+        draw.rounded_rectangle(
+            [qx - 4 * S, y + 22 * S, qx + 30 * S, y + 46 * S],
+            radius=4 * S, fill=(0x4C, 0xC3, 0xC7))
+        draw.text((qx + 6 * S, y + 24 * S), str(i + 1),
+                  font=font(14, bold=True), fill=CHARCOAL)
+    y += photo_h
+    y = text_block(draw, 16 * S, y + 12 * S,
+                   "複数見つかりました。読みたいものを選んでください",
+                   16, WHITE, bold=True, max_width=W - 32 * S)
+    cards = [
+        ("1  example-store.co.jp\n"
+         "https://example-store.co.jp/campaign/spring-2026?store=tokyo",
+         "QRコード"),
+        ("2  4901234567894", "JAN/EAN-13"),
+        ("3  Wi-Fi: HomeNetwork-5GHz-very-long-ssid-name", "QRコード"),
+    ]
+    probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    cy = y + 16 * S
+    for title, sub in cards:
+        inner = W - 32 * S - 32 * S
+        title_lines = wrap(probe, title, font(18, bold=True), inner)
+        h = (14 * S + len(title_lines) * round(18 * S * FS * 1.35)
+             + round(13 * S * FS * 1.35) + 14 * S)
+        card(draw, 16 * S, cy, W - 32 * S, h)
+        ty = cy + 14 * S
+        for line in title_lines:
+            draw.text((32 * S, ty), line, font=font(18, bold=True),
+                      fill=INK)
+            ty += round(18 * S * FS * 1.35)
+        draw.text((32 * S, ty), sub, font=font(13), fill=MUTED)
+        cy += h + 10 * S
+    # 読み直す camera button.
+    draw.rounded_rectangle([16 * S, cy + 4 * S, 116 * S, cy + 52 * S],
+                           radius=10 * S, fill=CHARCOAL_CELL)
+    fnt = font(15)
+    tw = draw.textlength("読み直す", font=fnt)
+    draw.text((16 * S + (100 * S - tw) / 2, cy + 14 * S), "読み直す",
+              font=fnt, fill=(255, 255, 255))
+    img.crop((0, 0, W, cy + 68 * S)).save(
+        os.path.join(OUT, "scan-320-font13.png"))
+    print("wrote preview/scan-320-font13.png")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     home_preview()
     result_preview()
     result_jan_preview()
     widget_preview()
+    widget_config_preview()
+    scan_preview()
 
 
 if __name__ == "__main__":

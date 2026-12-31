@@ -1,4 +1,8 @@
-plugins { id "com.android.application" }
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "org.jetbrains.kotlin.plugin.compose"
+}
 
 // Release signing is opt-in via environment variables so that local and
 // pull-request builds work without the key. The key password is the
@@ -15,8 +19,8 @@ android {
         applicationId "io.github.khys.camerareader"
         minSdk 26
         targetSdk 36
-        versionCode 4
-        versionName "1.3"
+        versionCode 5
+        versionName "1.4"
         // arm64 phones only; this keeps the bundled ML Kit
         // native libraries from bloating the APK.
         ndk { abiFilters "arm64-v8a" }
@@ -33,18 +37,36 @@ android {
     }
     buildTypes {
         release {
+            // v1.4: R8 (minify) + リソース縮小を有効化（移行の標準）。
+            // keep ルールの根拠は proguard-rules.pro 参照。
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             if (hasReleaseKey) {
                 signingConfig signingConfigs.release
             }
         }
     }
+    buildFeatures {
+        compose true
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 }
 
 dependencies {
+    // 画面 Compose + ウィジェット Glance（v1.4）。
+    // 読み取り・履歴・カメラ起動のロジックは Java のまま。
+    implementation platform("androidx.compose:compose-bom:2024.12.01")
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.activity:activity-compose:1.9.3"
+    implementation "androidx.glance:glance-appwidget:1.1.1"
     // ML Kit barcode scanning, bundled model (multiple codes,
     // bounding boxes, captured frame).
     implementation "com.google.mlkit:barcode-scanning:17.3.0"

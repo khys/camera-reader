@@ -5,6 +5,25 @@
 # the JVM.
 set -e
 cd "$(dirname "$0")/.."
+# 機械的ガード（影・insets・プレビュー存在・版数同期・マニフェスト）
+bash tests/check-flat-buttons.sh
+bash tests/check-compose-insets.sh
+bash tests/check-screen-previews.sh
+# 版数同期: README 見出し・app/build.gradle・マニフェスト注記が一致
+V_GRADLE="$(grep -o 'versionName "[^"]*"' app/build.gradle | cut -d'"' -f2)"
+V_README="$(grep -o '^# スキャン (v[^)]*)' README.md | sed 's/.*(v//;s/)//')"
+V_MANIFEST="$(grep -o 'versionName [0-9.]*' app/src/main/AndroidManifest.xml | head -1 | cut -d' ' -f2)"
+if [ "$V_GRADLE" != "$V_README" ] || [ "$V_GRADLE" != "$V_MANIFEST" ]; then
+  echo "VERSION MISMATCH: gradle=$V_GRADLE README=$V_README manifest=$V_MANIFEST" >&2
+  exit 1
+fi
+echo "version stamps in sync: $V_GRADLE"
+# マニフェストのコンポーネントは完全修飾であること
+if grep -E 'android:name="\.' app/src/main/AndroidManifest.xml; then
+  echo "RELATIVE COMPONENT NAME IN MANIFEST" >&2
+  exit 1
+fi
+echo "manifest components fully qualified"
 TC="${ANDROID_TOOLCHAIN:-$HOME/workspace/android-toolchain}"
 if [ -z "$JAVA_HOME" ] && [ -x "$TC/jdk/bin/javac" ]; then
   export JAVA_HOME="$TC/jdk"

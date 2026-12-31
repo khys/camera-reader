@@ -1,10 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- versionCode 4 / versionName 1.3 — keep in sync with app/build.gradle -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- versionCode 5 / versionName 1.4 — keep in sync with app/build.gradle -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Requested the first time scanning is used. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Diagnostic report sending (Firestore REST) only. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Glance (v1.4 widget) pulls in WorkManager, whose library
+         manifest declares permissions this app does not use.
+         Remove all four so the merged manifest keeps only
+         CAMERA and INTERNET above (plus the app-signature one
+         AndroidX adds). ACCESS_NETWORK_STATE was already merged
+         in by ML Kit before v1.4; removing it is a deliberate
+         reduction (bundled-model scanning needs no network
+         state), verified on device. Guarded by
+         tests/check-merged-permissions.py; if a Glance update
+         starts needing one of these, that check stops CI and
+         this must be re-examined. (Same removal as home-widgets
+         v0.6, verified there on device incl. reboot.)
+         - FOREGROUND_SERVICE: only for expedited / foreground
+           work; Glance 1.1.1 calls neither setExpedited nor
+           setForeground.
+         - ACCESS_NETWORK_STATE: only for WorkManager network
+           constraints (and pre-API-23); Glance schedules
+           unconstrained one-time work only.
+         - WAKE_LOCK: pre-API-23 / foreground-work / legacy alarm
+           paths; minSdk is 26 and normal work is held by
+           JobScheduler.
+         - RECEIVE_BOOT_COMPLETED: reschedules pending work after
+           reboot; the jobs are not persisted and the widget host
+           requests a fresh update after boot. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.WAKE_LOCK"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.RECEIVE_BOOT_COMPLETED"
+        tools:node="remove" />
     <uses-feature android:name="android.hardware.camera.any"
         android:required="false" />
     <!-- Lets the result screen check whether the price checker

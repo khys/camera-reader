@@ -23,4 +23,10 @@
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:windowBackground">#000000</item>
     </style>
+    <!-- 旧View部品（ダイアログ等）でも影を付けない。
+         tests/check-flat-buttons.sh がこの指定の残存を守る。 -->
+    <style name="FlatButton" parent="android:Widget.Material.Button">
+        <item name="android:elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
 </resources>
