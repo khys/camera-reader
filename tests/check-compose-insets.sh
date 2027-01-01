@@ -14,7 +14,7 @@ set -u
 cd "$(dirname "$0")/.."
 fail=0
 SRC=app/src/main/java
-THEME=$(find "$SRC" -name 'FlatTheme.kt' | head -1)
+THEME="libs/ui-kit/ui-kit/src/main/java/io/github/khys/uikit/FlatTheme.kt"
 
 # 1. Compose 画面
 for f in $(grep -rl 'setContent' "$SRC" --include='*.kt'); do
@@ -25,8 +25,8 @@ for f in $(grep -rl 'setContent' "$SRC" --include='*.kt'); do
 done
 
 # 2. 共通部品そのもの
-if [ -z "$THEME" ]; then
-  echo "FAIL: FlatTheme.kt not found"
+if [ ! -f "$THEME" ]; then
+  echo "FAIL: FlatTheme.kt not found (ui-kit submodule missing?)"
   fail=1
 elif grep -q 'fun FlatScreen' "$THEME"; then
   grep -q 'safeDrawingPadding()' "$THEME" || {

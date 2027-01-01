@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.khys.uikit.BodyText
+import io.github.khys.uikit.FlatCard
+import io.github.khys.uikit.FlatOutlinedButton
+import io.github.khys.uikit.FlatScreen
+import io.github.khys.uikit.FlatTheme
+import io.github.khys.uikit.FlatThemeMode
+import io.github.khys.uikit.MutedText
+import io.github.khys.uikit.SectionTitle
+import io.github.khys.uikit.flatPalette
+import io.github.khys.uikit.FlatThemeModeSelector
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,7 +51,8 @@ import java.util.Locale
  * ホーム画面: QR／バーコード読み取り、写真／ビデオのカメラアプリ
  * 起動（起動先の選択つき）、文字だけの履歴、診断カード。
  *
- * v1.4 で画面だけ Jetpack Compose 化した。読み取り（CameraX +
+ * v1.5 で共通UIを ui-kit（v0.1.5）へ寄せ、表示テーマ選択
+ * （システムに従う／明るい／暗い）を追加した。読み取り（CameraX +
  * ML Kit）、履歴、カメラ起動、診断送信のロジックは従来の Java
  * （Scan / History / CameraLauncher / ReportDispatch）のまま。
  * 保存形式も従来どおりで、履歴と設定はそのまま引き継がれる。
@@ -52,6 +64,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
 
     private var uiTick by mutableIntStateOf(0)
+    private var themeMode by mutableStateOf(FlatThemeMode.System)
 
     private fun render() {
         uiTick++
@@ -59,8 +72,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        themeMode = loadThemeMode(this)
         setContent {
-            FlatTheme {
+            // アプリ色は紺のまま。明暗モードの保存はアプリ側
+            // （prefs "scan" の themeMode、ScanTheme.kt）。
+            FlatTheme(accent = ScanAccent, mode = themeMode) {
                 HomeScreen()
             }
         }
@@ -81,7 +97,7 @@ class MainActivity : ComponentActivity() {
                 "スキャン",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
-                color = FlatColors.TextDark,
+                color = flatPalette().text,
             )
             MutedText(
                 "QRコードとバーコードを読み取ります。" +
@@ -92,6 +108,8 @@ class MainActivity : ComponentActivity() {
             ScanCard()
             Spacer(Modifier.height(12.dp))
             HistoryCard()
+            Spacer(Modifier.height(12.dp))
+            DisplayCard()
             Spacer(Modifier.height(12.dp))
             DiagCard()
             // tick は描画のきっかけとして読むだけ。
@@ -179,7 +197,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, dialogThemeRes(this, themeMode))
             .setTitle("起動するカメラ")
             .setSingleChoiceItems(
                 labels.toTypedArray(), checked,
@@ -239,8 +257,8 @@ class MainActivity : ComponentActivity() {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(FlatColors.Background)
-                .border(1.dp, FlatColors.Border, RoundedCornerShape(10.dp))
+                .background(flatPalette().background)
+                .border(1.dp, flatPalette().border, RoundedCornerShape(10.dp))
                 .clickable {
                     Scan.resultPhoto = null
                     startActivity(
@@ -259,7 +277,7 @@ class MainActivity : ComponentActivity() {
                     historyLabel(entry),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = FlatColors.TextDark,
+                    color = flatPalette().text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -268,7 +286,7 @@ class MainActivity : ComponentActivity() {
                 Text(
                     Scan.formatLabel(entry.format) + " ・ " + whenText,
                     fontSize = 12.sp,
-                    color = FlatColors.Grey,
+                    color = flatPalette().muted,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -276,8 +294,8 @@ class MainActivity : ComponentActivity() {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(9.dp))
-                    .background(FlatColors.Surface)
-                    .border(1.dp, FlatColors.Border, RoundedCornerShape(9.dp))
+                    .background(flatPalette().surface)
+                    .border(1.dp, flatPalette().border, RoundedCornerShape(9.dp))
                     .clickable {
                         History.remove(this@MainActivity, entry.id)
                         render()
@@ -287,7 +305,7 @@ class MainActivity : ComponentActivity() {
                 Text(
                     "削除",
                     fontSize = 14.sp,
-                    color = FlatColors.TextDark,
+                    color = flatPalette().text,
                 )
             }
         }
@@ -307,7 +325,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun confirmClearHistory() {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, dialogThemeRes(this, themeMode))
             .setTitle("履歴をすべて削除")
             .setMessage("読み取り履歴をすべて削除します。元に戻せません。")
             .setPositiveButton("削除") { _, _ ->
@@ -316,6 +334,24 @@ class MainActivity : ComponentActivity() {
             }
             .setNegativeButton("キャンセル", null)
             .show()
+    }
+
+    // ---------- 表示テーマ ----------
+
+    @Composable
+    private fun DisplayCard() {
+        FlatCard {
+            SectionTitle("表示")
+            BodyText("表示テーマ", modifier = Modifier.padding(top = 8.dp))
+            FlatThemeModeSelector(
+                themeMode,
+                onModeChange = { mode ->
+                    themeMode = mode
+                    saveThemeMode(this@MainActivity, mode)
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
     }
 
     // ---------- 診断カード ----------

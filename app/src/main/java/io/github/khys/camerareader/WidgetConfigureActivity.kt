@@ -19,6 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import io.github.khys.uikit.FlatButton
+import io.github.khys.uikit.FlatCard
+import io.github.khys.uikit.FlatScreen
+import io.github.khys.uikit.FlatSwitchRow
+import io.github.khys.uikit.FlatTheme
+import io.github.khys.uikit.MutedText
+import io.github.khys.uikit.flatPalette
 import kotlinx.coroutines.launch
 
 /**
@@ -60,7 +67,7 @@ class WidgetConfigureActivity : ComponentActivity() {
         showVideo = Scan.widgetShowsVideo(this, widgetId)
 
         setContent {
-            FlatTheme {
+            FlatTheme(accent = ScanAccent, mode = loadThemeMode(this)) {
                 ConfigureScreen()
             }
         }
@@ -73,7 +80,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                 "ウィジェットの表示項目",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = FlatColors.TextDark,
+                color = flatPalette().text,
             )
             MutedText(
                 "消したボタンの分だけ、残りが広がります。" +

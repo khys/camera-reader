@@ -1,4 +1,4 @@
-# スキャン (v1.4)
+# スキャン (v1.5)
 
 QRコードとバーコードを読み取る Android アプリです。
 
@@ -25,8 +25,10 @@ QRコードとバーコードを読み取る Android アプリです。
 読み取りはカメラ映像を端末内で解析します（CameraX + ML Kit）。
 初回だけカメラの許可が必要です。
 
-画面は Jetpack Compose、ウィジェットは Glance で描きます
-（v1.4）。読み取り・履歴・カメラ起動のロジックは従来どおりで、
+画面は Jetpack Compose、ウィジェットは Glance で描きます。
+共通UI部品は ui-kit（v0.1.5）を使い、表示テーマ（システムに
+従う／明るい／暗い）をホーム画面の「表示」カードで選べます
+（v1.5）。読み取り・履歴・カメラ起動のロジックは従来どおりで、
 履歴と設定は更新後もそのまま引き継がれます。
 
 ホーム画面下部の「診断」カードから、動作ログをレポートとして
@@ -50,4 +52,5 @@ JDK 17 と Android SDK（compileSdk 36）が必要です。
 - パッケージ: `io.github.khys.camerareader`
 - minSdk 26 / targetSdk 36
 - 依存: ML Kit barcode-scanning 17.3.0（bundled）、CameraX 1.6.2、
-  Jetpack Compose（BOM 2024.12.01）、Glance 1.1.1
+  Jetpack Compose（BOM 2024.12.01）、Glance 1.1.1、
+  ui-kit 0.1.5（libs/ui-kit の git submodule）

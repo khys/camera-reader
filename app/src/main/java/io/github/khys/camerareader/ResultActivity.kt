@@ -30,6 +30,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.khys.uikit.FlatButton
+import io.github.khys.uikit.FlatCard
+import io.github.khys.uikit.FlatOutlinedButton
+import io.github.khys.uikit.FlatScreen
+import io.github.khys.uikit.FlatTheme
+import io.github.khys.uikit.MutedText
+import io.github.khys.uikit.flatPalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -111,7 +118,7 @@ class ResultActivity : ComponentActivity() {
             )
         }
         setContent {
-            FlatTheme {
+            FlatTheme(accent = ScanAccent, mode = loadThemeMode(this)) {
                 ResultScreen()
             }
         }
@@ -124,7 +131,7 @@ class ResultActivity : ComponentActivity() {
                 "読み取り結果",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = FlatColors.TextDark,
+                color = flatPalette().text,
             )
             var meta = Scan.formatLabel(format)
             if (!saveHistory && atMs > 0) {
@@ -207,14 +214,14 @@ class ResultActivity : ComponentActivity() {
                     host ?: rawValue,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = FlatColors.TextDark,
+                    color = flatPalette().text,
                     lineHeight = 30.sp,
                 )
                 SelectionContainer {
                     Text(
                         rawValue,
                         fontSize = 15.sp,
-                        color = FlatColors.Grey,
+                        color = flatPalette().muted,
                         lineHeight = 21.sp,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -224,13 +231,13 @@ class ResultActivity : ComponentActivity() {
                     "Wi-Fi",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = FlatColors.Grey,
+                    color = flatPalette().muted,
                 )
                 Text(
                     ssid,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = FlatColors.TextDark,
+                    color = flatPalette().text,
                     lineHeight = 30.sp,
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -238,7 +245,7 @@ class ResultActivity : ComponentActivity() {
                     Text(
                         rawValue,
                         fontSize = 13.sp,
-                        color = FlatColors.Grey,
+                        color = flatPalette().muted,
                         lineHeight = 18.sp,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -261,7 +268,7 @@ class ResultActivity : ComponentActivity() {
                             rawValue,
                             fontSize = sizeSp.sp,
                             fontWeight = FontWeight.Bold,
-                            color = FlatColors.TextDark,
+                            color = flatPalette().text,
                             lineHeight = (sizeSp * 1.25f).sp,
                             maxLines = 1,
                         )
@@ -273,7 +280,7 @@ class ResultActivity : ComponentActivity() {
                         rawValue,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = FlatColors.TextDark,
+                        color = flatPalette().text,
                         lineHeight = 26.sp,
                     )
                 }

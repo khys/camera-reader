@@ -6,7 +6,9 @@ ScanActivity (frozen multi-code selection) /
 WidgetConfigureActivity and the Glance widget tiles at 320dp width
 with 1.3x font scale, a long URL, and the status-bar inset, so
 overflow and overlap can be checked before the app reaches a device.
-Sizes follow FlatTheme (buttons 48dp/15sp, tile buttons 56dp/16sp).
+Sizes follow ui-kit FlatTheme (buttons 48dp/15sp, tile buttons
+56dp/16sp). Home/result/widget-config are rendered in both light
+and dark palettes (v1.5); the scan screen is always dark.
 tests/check-screen-previews.sh requires one preview per screen.
 Run: python3 tools/make-previews.py
 """
@@ -32,6 +34,17 @@ ACCENT_LIGHT = (0xE7, 0xF2, 0xF2)
 CHARCOAL = (0x1D, 0x21, 0x29)
 CHARCOAL_CELL = (0x2A, 0x2F, 0x38)
 WHITE = (0xF5, 0xF7, 0xFA)
+
+# Dark palette (ui-kit FlatPalettes.Dark); swapped in by main()
+# for the *-dark-320-font13.png renders. NAVY stays the accent;
+# in dark the primary button accent lightens toward white.
+DARK = {
+    "BG": (0x12, 0x14, 0x17), "CARD": (0x1C, 0x1F, 0x24),
+    "BORDER": (0x3A, 0x41, 0x4A), "NAVY": (0x8A, 0x97, 0xA8),
+    "SECONDARY": (0x26, 0x2B, 0x32), "INK": (0xF2, 0xF4, 0xF6),
+    "MUTED": (0xAD, 0xB5, 0xBD), "ACCENT_LIGHT": (0x26, 0x2B, 0x32),
+}
+SUFFIX = ""    # "-dark" while rendering the dark palette
 
 S = 2          # px per dp
 FS = 1.3       # font scale (worst case)
@@ -95,7 +108,7 @@ def scan_button(draw, x, y, w, label):
 def compact_button(draw, x, y, w, label):
     h = 56 * S
     draw.rounded_rectangle([x, y, x + w, y + h], radius=12 * S,
-                           fill=ACCENT_LIGHT, outline=BORDER, width=S)
+                           fill=SECONDARY, outline=BORDER, width=S)
     fnt = font(16, bold=True)
     tw = draw.textlength(label, font=fnt)
     assert tw <= w - 16 * S, (label, tw, w)
@@ -117,7 +130,7 @@ def plain_button(draw, x, y, w, label, bold=False):
 
 
 def home_preview():
-    img = Image.new("RGB", (W, 2600), BG)
+    img = Image.new("RGB", (W, 3400), BG)
     draw = ImageDraw.Draw(img)
     x, w = 16 * S, W - 32 * S
     inner = w - 32 * S
@@ -226,6 +239,37 @@ def home_preview():
                  "履歴をすべて削除")
     y = y + 12 * S + h
 
+    # Display card: theme selector (system full width, then
+    # light/dark halves; ui-kit FlatThemeModeSelector, 48dp rows).
+    h = (16 * S + round(16 * S * FS * 1.35) + 8 * S
+         + round(14 * S * FS * 1.35) + 8 * S + 48 * S + 6 * S
+         + 48 * S + 16 * S)
+    card(draw, x, y + 12 * S, w, h)
+    cy = y + 12 * S + 16 * S
+    cy = text_block(draw, x + 16 * S, cy, "表示", 16, INK,
+                    bold=True, max_width=inner)
+    cy = text_block(draw, x + 16 * S, cy + 8 * S, "表示テーマ",
+                    14, INK, max_width=inner)
+    oy = cy + 8 * S
+    for label, ox, ow, selected in [
+            ("システムに従う", x + 16 * S, inner, True),
+            ("明るい", x + 16 * S, (inner - 6 * S) // 2, False),
+            ("暗い", x + 16 * S + (inner - 6 * S) // 2 + 6 * S,
+             (inner - 6 * S) // 2, False)]:
+        if label == "明るい":
+            oy += 48 * S + 6 * S
+        draw.rounded_rectangle(
+            [ox, oy, ox + ow, oy + 48 * S], radius=11 * S,
+            fill=SECONDARY if selected else CARD,
+            outline=NAVY if selected else BORDER,
+            width=2 * S if selected else S)
+        fnt = font(14, bold=selected)
+        tw = draw.textlength(label, font=fnt)
+        assert tw <= ow - 8 * S, (label, tw, ow)
+        draw.text((ox + (ow - tw) / 2, oy + 12 * S), label,
+                  font=fnt, fill=INK)
+    y = y + 12 * S + h
+
     # Diagnostics card.
     note = ("不具合の連絡用に、アプリの状態とログを送信します。"
             "読み取った内容・履歴・写真は含みません。")
@@ -246,8 +290,8 @@ def home_preview():
                  "レポートを送信")
     y = y + 12 * S + h
     img.crop((0, 0, W, y + 16 * S)).save(
-        os.path.join(OUT, "home-320-font13.png"))
-    print("wrote preview/home-320-font13.png")
+        os.path.join(OUT, "home" + SUFFIX + "-320-font13.png"))
+    print("wrote preview/home" + SUFFIX + "-320-font13.png")
 
 
 def result_preview():
@@ -318,8 +362,8 @@ def result_preview():
     y = button(y + 10 * S, "共有", CARD, INK, x + half + 12 * S, half)
     y = button(y + 10 * S, "続けて読む", CARD, INK)
     img.crop((0, 0, W, y + 16 * S)).save(
-        os.path.join(OUT, "result-320-font13.png"))
-    print("wrote preview/result-320-font13.png")
+        os.path.join(OUT, "result" + SUFFIX + "-320-font13.png"))
+    print("wrote preview/result" + SUFFIX + "-320-font13.png")
 
 
 def result_jan_preview():
@@ -363,8 +407,8 @@ def result_jan_preview():
     y = button(y + 10 * S, "共有", CARD, INK, x + half + 12 * S, half)
     y = button(y + 10 * S, "続けて読む", CARD, INK)
     img.crop((0, 0, W, y + 16 * S)).save(
-        os.path.join(OUT, "result-jan-320-font13.png"))
-    print("wrote preview/result-jan-320-font13.png")
+        os.path.join(OUT, "result-jan" + SUFFIX + "-320-font13.png"))
+    print("wrote preview/result-jan" + SUFFIX + "-320-font13.png")
 
 
 def widget_preview():
@@ -482,8 +526,8 @@ def widget_config_preview():
     draw.text((x + (w - tw) / 2, y + 24 * S), "完了", font=fnt,
               fill=(255, 255, 255))
     img.crop((0, 0, W, y + 78 * S)).save(
-        os.path.join(OUT, "widget-config-320-font13.png"))
-    print("wrote preview/widget-config-320-font13.png")
+        os.path.join(OUT, "widget-config" + SUFFIX + "-320-font13.png"))
+    print("wrote preview/widget-config" + SUFFIX + "-320-font13.png")
 
 
 def scan_preview():
@@ -523,13 +567,18 @@ def scan_preview():
         title_lines = wrap(probe, title, font(18, bold=True), inner)
         h = (14 * S + len(title_lines) * round(18 * S * FS * 1.35)
              + round(13 * S * FS * 1.35) + 14 * S)
-        card(draw, 16 * S, cy, W - 32 * S, h)
+        # Choice cards use the dark palette surface (v1.5).
+        draw.rounded_rectangle(
+            [16 * S, cy, W - 16 * S, cy + h], radius=11 * S,
+            fill=(0x1C, 0x1F, 0x24), outline=(0x3A, 0x41, 0x4A),
+            width=S)
         ty = cy + 14 * S
         for line in title_lines:
             draw.text((32 * S, ty), line, font=font(18, bold=True),
-                      fill=INK)
+                      fill=(0xF2, 0xF4, 0xF6))
             ty += round(18 * S * FS * 1.35)
-        draw.text((32 * S, ty), sub, font=font(13), fill=MUTED)
+        draw.text((32 * S, ty), sub, font=font(13),
+                  fill=(0xAD, 0xB5, 0xBD))
         cy += h + 10 * S
     # 読み直す camera button.
     draw.rounded_rectangle([16 * S, cy + 4 * S, 116 * S, cy + 52 * S],
@@ -544,6 +593,7 @@ def scan_preview():
 
 
 def main():
+    global SUFFIX
     os.makedirs(OUT, exist_ok=True)
     home_preview()
     result_preview()
@@ -551,6 +601,18 @@ def main():
     widget_preview()
     widget_config_preview()
     scan_preview()
+    # Dark palette pass (home / result / widget-config).
+    saved = {k: globals()[k] for k in DARK}
+    globals().update(DARK)
+    SUFFIX = "-dark"
+    try:
+        home_preview()
+        result_preview()
+        result_jan_preview()
+        widget_config_preview()
+    finally:
+        globals().update(saved)
+        SUFFIX = ""
 
 
 if __name__ == "__main__":

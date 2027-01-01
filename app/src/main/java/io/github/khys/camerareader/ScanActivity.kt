@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import io.github.khys.uikit.FlatTheme
+import io.github.khys.uikit.FlatThemeMode
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -125,7 +127,9 @@ class ScanActivity : ComponentActivity() {
         Scan.resultPhoto = null
         hintText = Scan.modeLabel(mode) + "を画面に入れてください"
         setContent {
-            FlatTheme {
+            // 読み取り画面はカメラ映像の上なので常時暗表示。
+            // 表示テーマ設定はホーム・結果・ウィジェット設定に効く。
+            FlatTheme(accent = ScanAccent, mode = FlatThemeMode.Dark) {
                 ScanScreen()
             }
         }
