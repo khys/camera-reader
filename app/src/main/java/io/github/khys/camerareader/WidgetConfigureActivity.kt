@@ -89,12 +89,11 @@ class WidgetConfigureActivity : ComponentActivity() {
             )
             Spacer(Modifier.height(14.dp))
             FlatCard {
-                FlatSwitchRow("QRコードボタン", showQr) { showQr = it }
-                FlatSwitchRow("バーコードボタン", showBarcode) {
-                    showBarcode = it
-                }
-                FlatSwitchRow("写真ボタン", showPhoto) { showPhoto = it }
-                FlatSwitchRow("ビデオボタン", showVideo) { showVideo = it }
+                FlatSwitchRow("QRコードボタン", showQr, onCheckedChange = { showQr = it })
+                FlatSwitchRow("バーコードボタン", showBarcode,
+                    onCheckedChange = { showBarcode = it })
+                FlatSwitchRow("写真ボタン", showPhoto, onCheckedChange = { showPhoto = it })
+                FlatSwitchRow("ビデオボタン", showVideo, onCheckedChange = { showVideo = it })
             }
             Spacer(Modifier.height(8.dp))
             FlatButton("完了", onClick = { saveAndFinish() })
